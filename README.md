@@ -48,6 +48,12 @@ docs/           documentation and screenshots
 tools/          helper scripts
 ```
 
+## About this project
+
+Platter was written entirely with Claude, an AI assistant. The author wanted one simple tool for burning an album to a CD and did not want to deal with large, messy, aging burning suites, so this exists instead.
+
+It is published as is. You are free to use it, change it and fork it however you like, under the MIT license. The author is not interested in debates about AI-written code; if you want it done differently, fork it.
+
 ## Legal note
 
 Use Platter only with music you own or are otherwise allowed to copy.

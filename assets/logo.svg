@@ -1,9 +1,8 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256" width="256" height="256" role="img">
   <title>Platter</title>
-  <circle cx="128" cy="128" r="120" fill="#2a2c31"/>
-  <circle cx="128" cy="128" r="92" fill="none" stroke="#3b3e45" stroke-width="2"/>
-  <circle cx="128" cy="128" r="66" fill="none" stroke="#3b3e45" stroke-width="2"/>
-  <circle cx="128" cy="128" r="44" fill="#e8a23a"/>
-  <circle cx="128" cy="128" r="12" fill="#2a2c31"/>
-  <path d="M128 8 A120 120 0 0 1 248 128" fill="none" stroke="#ffffff" stroke-opacity="0.18" stroke-width="6" stroke-linecap="round"/>
+  <path fill="#d9dde3" fill-rule="evenodd" d="M8 128a120 120 0 1 0 240 0a120 120 0 1 0 -240 0ZM116 128a12 12 0 1 0 24 0a12 12 0 1 0 -24 0Z"/>
+  <circle cx="128" cy="128" r="92" fill="none" stroke="#bfc5ce" stroke-width="2"/>
+  <path fill="#eef0f3" stroke="#bfc5ce" stroke-width="2" fill-rule="evenodd" d="M84 128a44 44 0 1 0 88 0a44 44 0 1 0 -88 0ZM116 128a12 12 0 1 0 24 0a12 12 0 1 0 -24 0Z"/>
+  <path d="M151.26 64.1A68 68 0 0 1 194.97 116.19" fill="none" stroke="#e8a23a" stroke-width="10" stroke-linecap="round"/>
+  <path d="M104.74 191.9A68 68 0 0 1 61.03 139.81" fill="none" stroke="#e8a23a" stroke-width="10" stroke-linecap="round"/>
 </svg>

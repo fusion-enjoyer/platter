@@ -15,19 +15,21 @@ function New-Logo([int]$size) {
         if ($brush) { $g.FillEllipse($brush, $rect) }
         if ($pen) { $g.DrawEllipse($pen, $rect) }
     }
-    $disc = New-Object System.Drawing.SolidBrush ([System.Drawing.ColorTranslator]::FromHtml('#2a2c31'))
-    $amber = New-Object System.Drawing.SolidBrush ([System.Drawing.ColorTranslator]::FromHtml('#e8a23a'))
-    $groove = New-Object System.Drawing.Pen ([System.Drawing.ColorTranslator]::FromHtml('#3b3e45')), ([single][math]::Max(1, 2 * $k))
-    $shine = New-Object System.Drawing.Pen ([System.Drawing.Color]::FromArgb(46, 255, 255, 255)), ([single][math]::Max(1, 6 * $k))
-    $shine.StartCap = 'Round'; $shine.EndCap = 'Round'
+    $disc = New-Object System.Drawing.SolidBrush ([System.Drawing.ColorTranslator]::FromHtml('#d9dde3'))
+    $hub = New-Object System.Drawing.SolidBrush ([System.Drawing.ColorTranslator]::FromHtml('#eef0f3'))
+    $groove = New-Object System.Drawing.Pen ([System.Drawing.ColorTranslator]::FromHtml('#bfc5ce')), ([single][math]::Max(1, 2 * $k))
+    $amber = New-Object System.Drawing.Pen ([System.Drawing.ColorTranslator]::FromHtml('#e8a23a')), ([single][math]::Max(1, 10 * $k))
+    $amber.StartCap = 'Round'; $amber.EndCap = 'Round'
     $c = 128 * $k
     Circle $g $c $c (120 * $k) $disc $null
     Circle $g $c $c (92 * $k) $null $groove
-    Circle $g $c $c (66 * $k) $null $groove
-    Circle $g $c $c (44 * $k) $amber $null
-    Circle $g $c $c (12 * $k) $disc $null
-    $arc = New-Object System.Drawing.RectangleF((8 * $k), (8 * $k), (240 * $k), (240 * $k))
-    $g.DrawArc($shine, $arc, -90, 90)
+    Circle $g $c $c (44 * $k) $hub $groove
+    $arc = New-Object System.Drawing.RectangleF((60 * $k), (60 * $k), (136 * $k), (136 * $k))
+    $g.DrawArc($amber, $arc, -70, 60)
+    $g.DrawArc($amber, $arc, 110, 60)
+    $g.CompositingMode = 'SourceCopy'
+    $hole = New-Object System.Drawing.SolidBrush ([System.Drawing.Color]::Transparent)
+    Circle $g $c $c (12 * $k) $hole $null
     $g.Dispose()
     return $bmp
 }

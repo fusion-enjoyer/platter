@@ -48,6 +48,12 @@ docs/           belgeler ve ekran görüntüleri
 tools/          yardımcı betikler
 ```
 
+## Bu proje hakkında
+
+Platter tamamen bir yapay zekâ asistanı olan Claude ile yazıldı. Yazar, bir albümü CD'ye yazmak için tek ve basit bir araç istedi; büyük, karmaşık ve eskimiş yazma paketleriyle uğraşmak istemediği için bu araç ortaya çıktı.
+
+Olduğu gibi yayınlanıyor. MIT lisansı altında dilediğin gibi kullanabilir, değiştirebilir ve fork'layabilirsin. Yazar, yapay zekâyla yazılmış kod tartışmalarıyla ilgilenmiyor; farklı olmasını istersen fork'la.
+
 ## Yasal not
 
 Platter'ı yalnızca sahibi olduğun ya da kopyalama iznin bulunan müziklerle kullan.
