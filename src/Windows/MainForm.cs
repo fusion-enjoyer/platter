@@ -22,14 +22,18 @@ namespace Platter.Windows
         readonly Label status = new Label();
         readonly Button burn = new Button();
         readonly Label note = new Label();
+        readonly ProgressBar bar = new ProgressBar();
+        readonly bool dryRun;
         Album album;
         DiscStatus disc = new DiscStatus();
         bool checking;
         bool recheck;
+        bool busy;
 
-        public MainForm(string startFolder)
+        public MainForm(string startFolder, bool dryRun)
         {
-            Text = "Platter";
+            this.dryRun = dryRun;
+            Text = dryRun ? "Platter (test run)" : "Platter";
             Font = new Font("Segoe UI", 9.5f);
             BackColor = Color.White;
             FormBorderStyle = FormBorderStyle.FixedSingle;
@@ -69,6 +73,10 @@ namespace Platter.Windows
             status.SetBounds(24, 290, 352, 62);
             status.ForeColor = Color.FromArgb(60, 62, 68);
 
+            bar.SetBounds(24, 338, 352, 8);
+            bar.Maximum = 1000;
+            bar.Visible = false;
+
             burn.Text = L.S("Burn", "Yaz");
             burn.SetBounds(24, 360, 352, 44);
             burn.FlatStyle = FlatStyle.Flat;
@@ -83,7 +91,17 @@ namespace Platter.Windows
             note.ForeColor = Color.FromArgb(140, 142, 148);
             note.TextAlign = ContentAlignment.MiddleCenter;
 
-            Controls.AddRange(new Control[] { drop, driveLabel, drives, discLabel, status, burn, note });
+            Controls.AddRange(new Control[] { drop, driveLabel, drives, discLabel, status, bar, burn, note });
+
+            FormClosing += delegate(object s, FormClosingEventArgs e)
+            {
+                if (!busy) return;
+                DialogResult answer = MessageBox.Show(this,
+                    L.S("The disc is still being written. Closing now can ruin it. Close anyway?",
+                        "Disk hâlâ yazılıyor. Şimdi kapatmak diski bozabilir. Yine de kapatılsın mı?"),
+                    "Platter", MessageBoxButtons.YesNo, MessageBoxIcon.Warning, MessageBoxDefaultButton.Button2);
+                if (answer != DialogResult.Yes) e.Cancel = true;
+            };
 
             DragEnter += OnDragEnter;
             DragDrop += OnDragDrop;
@@ -111,7 +129,7 @@ namespace Platter.Windows
 
         void OnDragEnter(object sender, DragEventArgs e)
         {
-            if (e.Data.GetDataPresent(DataFormats.FileDrop))
+            if (!busy && e.Data.GetDataPresent(DataFormats.FileDrop))
             {
                 e.Effect = DragDropEffects.Copy;
                 SetHot(true);
@@ -121,6 +139,7 @@ namespace Platter.Windows
         void OnDragDrop(object sender, DragEventArgs e)
         {
             SetHot(false);
+            if (busy) return;
             string[] items = e.Data.GetData(DataFormats.FileDrop) as string[];
             if (items == null || items.Length == 0) return;
             string first = items[0];
@@ -130,6 +149,7 @@ namespace Platter.Windows
 
         void ChooseFolder()
         {
+            if (busy) return;
             using (FolderBrowserDialog dialog = new FolderBrowserDialog())
             {
                 dialog.Description = L.S("Choose the folder with your music", "Müziklerin olduğu klasörü seç");
@@ -223,6 +243,7 @@ namespace Platter.Windows
 
         void LoadDrives()
         {
+            if (busy) return;
             string selected = drives.SelectedItem is DriveItem ? ((DriveItem)drives.SelectedItem).Letter : null;
             List<DriveItem> found = DriveList.Find();
 
@@ -250,6 +271,7 @@ namespace Platter.Windows
         // Looks at the disc on a worker thread; cdrecord can take several seconds.
         void RefreshDisc()
         {
+            if (busy) return; // never poke the drive while it is writing
             if (checking) { recheck = true; return; }
             DriveItem drive = drives.SelectedItem as DriveItem;
             if (drive == null)
@@ -321,11 +343,103 @@ namespace Platter.Windows
 
         void OnBurn()
         {
+            if (busy || checking) return;
             note.Text = "";
+            status.ForeColor = Color.FromArgb(60, 62, 68);
             if (album == null) { status.Text = L.S("Choose a music folder first.", "Önce bir müzik klasörü seç."); return; }
             if (!album.Ready) { UpdateStatus(); return; }
+            DriveItem drive = drives.SelectedItem as DriveItem;
+            if (drive == null) { discLabel.Text = L.S("No CD drive found", "CD sürücüsü bulunamadı"); return; }
             if (disc.Kind != DiscKind.Blank) { RefreshDisc(); return; }
-            note.Text = L.S("Burning isn't built yet.", "Yazma henüz eklenmedi.");
+            if (album.TotalSectors > disc.FreeSectors) { UpdateStatus(); return; }
+
+            string question = dryRun
+                ? string.Format(L.S("Do a test run of {0} tracks ({1} min) on {2}?\n\nNothing will be written.",
+                                    "{0} parçanın ({1} dk) deneme yazması {2} sürücüsünde yapılsın mı?\n\nDiske hiçbir şey yazılmaz."),
+                                album.Tracks.Count, album.Minutes, drive.Letter)
+                : string.Format(L.S("Burn {0} tracks ({1} min) to {2}?\n\nThis can't be undone.",
+                                    "{0} parça ({1} dk) {2} sürücüsüne yazılsın mı?\n\nBu geri alınamaz."),
+                                album.Tracks.Count, album.Minutes, drive.Letter);
+            if (MessageBox.Show(this, question, "Platter", MessageBoxButtons.YesNo, MessageBoxIcon.Question, MessageBoxDefaultButton.Button2) != DialogResult.Yes)
+                return;
+
+            StartBurn(album, drive);
+        }
+
+        void StartBurn(Album toBurn, DriveItem drive)
+        {
+            BurnOptions options = new BurnOptions();
+            options.Dummy = dryRun;
+            options.Eject = !dryRun;
+
+            SetBusy(true, L.S("Preparing tracks…", "Parçalar hazırlanıyor…"), 0);
+            ThreadPool.QueueUserWorkItem(delegate
+            {
+                BurnResult result = Burner.Run(toBurn, drive, options, delegate(BurnProgress p)
+                {
+                    try { BeginInvoke((MethodInvoker)delegate { ShowProgress(p); }); }
+                    catch (InvalidOperationException) { }
+                });
+                try { BeginInvoke((MethodInvoker)delegate { FinishBurn(result); }); }
+                catch (InvalidOperationException) { }
+            });
+        }
+
+        void ShowProgress(BurnProgress p)
+        {
+            if (!busy) return;
+            string prefix = dryRun ? L.S("Test run · ", "Deneme · ") : "";
+            if (p.Phase == "prepare")
+                SetBusy(true, prefix + L.S("Preparing tracks… ", "Parçalar hazırlanıyor… ") + p.Track + " / " + p.Tracks, p.Fraction);
+            else if (p.Phase == "burn")
+                SetBusy(true, prefix + L.S("Burning track ", "Parça yazılıyor ") + p.Track + " / " + p.Tracks + " · " + (int)(p.Fraction * 100) + "%", p.Fraction);
+            else
+                SetBusy(true, prefix + L.S("Finishing the disc…", "Disk kapatılıyor…"), 1);
+        }
+
+        void FinishBurn(BurnResult result)
+        {
+            SetBusy(false, "", 0);
+            if (result.Ok)
+            {
+                status.ForeColor = Green;
+                status.Text = dryRun
+                    ? L.S("Test run finished. Nothing was written.", "Deneme bitti. Diske hiçbir şey yazılmadı.")
+                    : L.S("Done. Your CD is ready.", "Bitti. CD'n hazır.");
+                note.Text = dryRun ? "" : L.S("The tray was opened.", "Sürücü tepsisi açıldı.");
+                RefreshDisc();
+                return;
+            }
+
+            status.ForeColor = Red;
+            switch (result.Problem)
+            {
+                case "tools": status.Text = L.S("CD tools missing. Run tools\\get-tools.ps1.", "CD araçları yok. tools\\get-tools.ps1 çalıştır."); break;
+                case "match": status.Text = L.S("Couldn't identify the drive.", "Sürücü tanınamadı."); break;
+                case "decode": status.Text = L.S("Couldn't prepare the tracks.", "Parçalar hazırlanamadı."); break;
+                default: status.Text = L.S("Burning failed. The disc may be unusable.", "Yazma başarısız oldu. Disk kullanılamaz olabilir."); break;
+            }
+            if (result.Detail.Length > 0)
+                MessageBox.Show(this, status.Text + "\n\n" + result.Detail, "Platter", MessageBoxButtons.OK, MessageBoxIcon.Error);
+            RefreshDisc();
+        }
+
+        // While busy the window shows progress and ignores everything else.
+        void SetBusy(bool on, string text, double fraction)
+        {
+            busy = on;
+            drop.Enabled = !on;
+            drives.Enabled = !on && drives.Items.Count > 0 && drives.Items[0] is DriveItem;
+            burn.Cursor = on ? Cursors.Default : Cursors.Hand; // stays enabled so it keeps readable; OnBurn ignores clicks while busy
+            burn.Text = on ? L.S("Burning…", "Yazılıyor…") : L.S("Burn", "Yaz");
+            bar.Visible = on;
+            if (on)
+            {
+                status.ForeColor = Color.FromArgb(60, 62, 68);
+                status.Text = text;
+                bar.Value = Math.Max(0, Math.Min(1000, (int)(fraction * 1000)));
+                note.Text = L.S("Don't unplug the drive or let the computer sleep.", "Sürücüyü çıkarma, bilgisayarı uykuya alma.");
+            }
         }
     }
 }

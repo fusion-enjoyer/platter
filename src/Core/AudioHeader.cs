@@ -68,6 +68,7 @@ namespace Platter.Core
                 }
                 else if (id == "data")
                 {
+                    track.DataOffset = stream.Position;
                     dataBytes = size;
                     if (stream.Position + dataBytes > stream.Length) dataBytes = stream.Length - stream.Position;
                     break;

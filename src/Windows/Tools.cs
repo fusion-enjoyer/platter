@@ -18,6 +18,8 @@ namespace Platter.Windows
         {
             string app = AppDomain.CurrentDomain.BaseDirectory;
             List<string> candidates = new List<string>();
+            string custom = Environment.GetEnvironmentVariable("PLATTER_TOOLS");
+            if (!string.IsNullOrEmpty(custom)) candidates.Add(Path.Combine(custom, exeName));
             candidates.Add(Path.Combine(app, Path.Combine("tools", Path.Combine("bin", exeName))));
             candidates.Add(Path.GetFullPath(Path.Combine(app, Path.Combine("..", Path.Combine("tools", Path.Combine("bin", exeName))))));
             if (exeName == "cdrecord.exe")
@@ -30,6 +32,57 @@ namespace Platter.Windows
                 if (File.Exists(c)) return c;
             }
             return null;
+        }
+
+        /// <summary>
+        /// Runs a program with no time limit and reports each line it prints as it appears. Progress meters that
+        /// redraw themselves with a carriage return count as separate lines. Returns the exit code.
+        /// </summary>
+        public static int RunStreaming(string exe, string arguments, string workingDirectory, Action<string> onLine)
+        {
+            ProcessStartInfo info = new ProcessStartInfo(exe, arguments);
+            info.UseShellExecute = false;
+            info.CreateNoWindow = true;
+            info.RedirectStandardOutput = true;
+            info.RedirectStandardError = true;
+            info.WorkingDirectory = workingDirectory;
+
+            object gate = new object();
+            using (Process process = new Process())
+            {
+                process.StartInfo = info;
+                process.Start();
+                System.Threading.ThreadStart pump1 = delegate { Pump(process.StandardOutput, onLine, gate); };
+                System.Threading.ThreadStart pump2 = delegate { Pump(process.StandardError, onLine, gate); };
+                System.Threading.Thread t1 = new System.Threading.Thread(pump1);
+                System.Threading.Thread t2 = new System.Threading.Thread(pump2);
+                t1.Start();
+                t2.Start();
+                process.WaitForExit();
+                t1.Join();
+                t2.Join();
+                return process.ExitCode;
+            }
+        }
+
+        static void Pump(StreamReader reader, Action<string> onLine, object gate)
+        {
+            StringBuilder line = new StringBuilder();
+            int c;
+            while ((c = reader.Read()) >= 0)
+            {
+                if (c == '\r' || c == '\n')
+                {
+                    if (line.Length > 0)
+                    {
+                        string text = line.ToString();
+                        line.Length = 0;
+                        lock (gate) onLine(text);
+                    }
+                }
+                else line.Append((char)c);
+            }
+            if (line.Length > 0) lock (gate) onLine(line.ToString());
         }
 
         /// <summary>Runs a program, returns everything it printed, or null if it didn't finish in time.</summary>
@@ -69,6 +122,13 @@ namespace Platter.Windows
     /// <summary>Asks cdrecord what is in a drive.</summary>
     public static class DiscCheck
     {
+        /// <summary>Finds cdrecord's address for a Windows drive, or null when it can't be told which drive is meant.</summary>
+        public static DriveEntry Resolve(string cdrecord, DriveItem drive)
+        {
+            string scan = Tools.Run(cdrecord, "-scanbus", 30000);
+            return CdrecordOutput.Match(CdrecordOutput.ParseScanbus(scan), drive.Model);
+        }
+
         public static DiscStatus Check(DriveItem drive)
         {
             DiscStatus status = new DiscStatus();
@@ -80,8 +140,7 @@ namespace Platter.Windows
                 return status;
             }
 
-            string scan = Tools.Run(cdrecord, "-scanbus", 30000);
-            DriveEntry entry = CdrecordOutput.Match(CdrecordOutput.ParseScanbus(scan), drive.Model);
+            DriveEntry entry = Resolve(cdrecord, drive);
             if (entry == null)
             {
                 status.Kind = DiscKind.Error;

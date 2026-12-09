@@ -40,9 +40,49 @@ namespace Platter.Core
         public string Model;
     }
 
+    public enum ProgressKind
+    {
+        None,
+        /// <summary>A track is being written.</summary>
+        Track,
+        /// <summary>All audio is written; the disc is being closed.</summary>
+        Fixating
+    }
+
+    public class ProgressInfo
+    {
+        public ProgressKind Kind = ProgressKind.None;
+        /// <summary>One-based track number as cdrecord counts them.</summary>
+        public int Track;
+        public int MbDone;
+        public int MbTotal;
+    }
+
     /// <summary>Understands the text printed by cdrecord, so the rest of the program never has to.</summary>
     public static class CdrecordOutput
     {
+        static readonly Regex TrackLine = new Regex(@"^\s*Track\s+(\d+):\s+(\d+)\s+of\s+(\d+)\s+MB\s+written", RegexOptions.IgnoreCase);
+
+        /// <summary>Parses one line of cdrecord's output while writing.</summary>
+        public static ProgressInfo ParseProgress(string line)
+        {
+            ProgressInfo info = new ProgressInfo();
+            if (line == null) return info;
+            Match m = TrackLine.Match(line);
+            if (m.Success)
+            {
+                info.Kind = ProgressKind.Track;
+                info.Track = int.Parse(m.Groups[1].Value);
+                info.MbDone = int.Parse(m.Groups[2].Value);
+                info.MbTotal = int.Parse(m.Groups[3].Value);
+            }
+            else if (line.IndexOf("Fixating", StringComparison.OrdinalIgnoreCase) >= 0)
+            {
+                info.Kind = ProgressKind.Fixating;
+            }
+            return info;
+        }
+
         /// <summary>Parses the output of <c>cdrecord -minfo</c>.</summary>
         public static DiscStatus ParseMinfo(string output)
         {

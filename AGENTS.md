@@ -12,7 +12,7 @@ A tiny desktop tool that burns a folder of FLAC/WAV files to a standard audio CD
 |---|---|---|
 | 1 | Window, folder drop, track checks, drive list | done |
 | 2 | Tags (title/artist), CD-Text cleaning, blank-disc check | done |
-| 3 | Burning: decode, cue sheet with CD-Text, confirmation, progress, eject | next |
+| 3 | Burning: decode, cue sheet with CD-Text, confirmation, progress, eject | code done and tested without a disc; first real burn pending |
 | 4 | Options (speed, CD-Text on/off, verify, test run, gap, eject, language), polish, screenshots | planned |
 | 5 | Linux front end over the same Core | later |
 
@@ -43,18 +43,25 @@ src/Core/
   AudioHeader.cs  FLAC/WAV header parsing, no decoding
   FlacTags.cs     Vorbis comments from FLAC, pure C#
   CdText.cs       makes titles safe for CD-Text (ASCII only, 80 chars)
+  CueSheet.cs     builds the cue sheet (gapless, optional CD-Text)
+  WavFile.cs      rewrites audio as a plain 44-byte-header WAV
   Disc.cs         DiscStatus, and parsers for cdrecord -minfo / -scanbus output
 src/Windows/
   Program.cs      entry point (DPI aware)
   MainForm.cs     the window; disc checks run on a worker thread
   DropPanel.cs    the drop target control
   DriveList.cs    optical drives via WMI (letter + model)
-  Tools.cs        finds/runs helper tools, DiscCheck (scanbus + minfo)
+  Tools.cs        finds/runs helper tools (also via PLATTER_TOOLS env var), DiscCheck (scanbus + minfo)
+  Burner.cs       prepares WAVs + cue and runs cdrecord with progress; BuildArguments is the single place that defines the command line
   Strings.cs      L.S(english, turkish) language switch
 tools/            build, get-tools, make-logo scripts
 tests/            run-tests.ps1
 assets/           logo (SVG source, PNG, ICO)
 ```
+
+## Rehearsing a burn
+
+`Platter.exe <folder> --dry-run` goes through every step including the confirmation, but runs `cdrecord -dummy` (laser off) and does not eject. Use it, with a blank CD-R in the drive, to check burning changes; a rehearsal leaves the disc blank. While the window is busy it must not touch the drive (no disc checks) and closing it asks for confirmation.
 
 ## Conventions
 

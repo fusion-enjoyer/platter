@@ -81,11 +81,66 @@ try {
         Check 'flac: 44.1/16/2' $t.Tracks[0].CdFormat $true
         Check 'flac: sectors' $t.Tracks[0].Sectors 300
 
+        # cue sheet with CD-Text
+        $expectedCue = "PERFORMER `"The Label`"`nTITLE `"Test Album`"`n" +
+            "FILE `"01.wav`" WAVE`n  TRACK 01 AUDIO`n    TITLE `"Cafe Song`"`n    PERFORMER `"First Artist`"`n    INDEX 01 00:00:00`n" +
+            "FILE `"02.wav`" WAVE`n  TRACK 02 AUDIO`n    TITLE `"Plain Name`"`n    PERFORMER `"Second Artist`"`n    INDEX 01 00:00:00`n"
+        Check 'cue: with CD-Text' ([Platter.Core.CueSheet]::Build($t, $true)) $expectedCue
+        $plainCue = [Platter.Core.CueSheet]::Build($t, $false)
+        Check 'cue: without CD-Text has no titles' ($plainCue -match 'TITLE|PERFORMER') $false
+        Check 'cue: wav names' ([Platter.Core.CueSheet]::WavName(9)) '10.wav'
+
+        # preparing the files for cdrecord (needs flac)
+        $env:PLATTER_TOOLS = Join-Path $root 'tools\bin'
+        $work = Join-Path $tmp 'work'; New-Item -ItemType Directory $work | Out-Null
+        $opt = New-Object Platter.Windows.BurnOptions
+        $log = New-Object Text.StringBuilder
+        $report = [Action[Platter.Windows.BurnProgress]] { param($p) }
+        $problem = [Platter.Windows.Burner]::Prepare($t, $work, $opt, $report, $log)
+        Check 'prepare: no problem' $problem $null
+        Check 'prepare: 01.wav size (44-byte header + samples)' (Get-Item "$work\01.wav").Length (44 + 176400 * 4)
+        Check 'prepare: 02.wav exists' (Test-Path "$work\02.wav") $true
+        Check 'prepare: cue written' ([IO.File]::ReadAllText("$work\album.cue")) $expectedCue
+        $head = [IO.File]::ReadAllBytes("$work\01.wav")[0..43]
+        Check 'prepare: wav header' ([Text.Encoding]::ASCII.GetString($head, 0, 4) + [Text.Encoding]::ASCII.GetString($head, 8, 8)) 'RIFFWAVEfmt '
+
         Remove-Item "$album\01 a.flac"
         Invoke-Flac -s -f --tag='Artist=First Artist' -o "$album\01 a.flac" "$tmp\a.wav"
         Check 'flac: different artists -> Various Artists' ([Platter.Core.AlbumScanner]::Scan($album)).Artist 'Various Artists'
     }
     else { Write-Host 'SKIP  FLAC tag tests (tools\bin\flac.exe not found)' -ForegroundColor Yellow }
+
+    # --- WAV with an extra chunk before the data is rewritten as a plain WAV
+    $odd = Join-Path $tmp 'oddwav'; New-Item -ItemType Directory $odd | Out-Null
+    $pcm = New-Object byte[] (44100 * 4); for ($i = 0; $i -lt $pcm.Length; $i++) { $pcm[$i] = [byte](($i * 7) % 251) }
+    $ms = New-Object IO.MemoryStream; $w = New-Object IO.BinaryWriter $ms
+    $w.Write([Text.Encoding]::ASCII.GetBytes('RIFF')); $w.Write([int](4 + 24 + 12 + 8 + $pcm.Length)); $w.Write([Text.Encoding]::ASCII.GetBytes('WAVE'))
+    $w.Write([Text.Encoding]::ASCII.GetBytes('fmt ')); $w.Write([int]16); $w.Write([int16]1); $w.Write([int16]2); $w.Write([int]44100); $w.Write([int]176400); $w.Write([int16]4); $w.Write([int16]16)
+    $w.Write([Text.Encoding]::ASCII.GetBytes('LIST')); $w.Write([int]4); $w.Write([Text.Encoding]::ASCII.GetBytes('abcd'))
+    $w.Write([Text.Encoding]::ASCII.GetBytes('data')); $w.Write([int]$pcm.Length); $w.Write($pcm); $w.Flush()
+    [IO.File]::WriteAllBytes("$odd\1 odd.wav", $ms.ToArray())
+    $oa = [Platter.Core.AlbumScanner]::Scan($odd)
+    Check 'odd wav: readable, cd format' ($oa.Tracks[0].CdFormat) $true
+    Check 'odd wav: samples' $oa.Tracks[0].Samples 44100
+    $oddWork = Join-Path $tmp 'oddwork'; New-Item -ItemType Directory $oddWork | Out-Null
+    $opt2 = New-Object Platter.Windows.BurnOptions
+    $rep2 = [Action[Platter.Windows.BurnProgress]] { param($p) }
+    Check 'odd wav: prepare ok' ([Platter.Windows.Burner]::Prepare($oa, $oddWork, $opt2, $rep2, (New-Object Text.StringBuilder))) $null
+    $outBytes = [IO.File]::ReadAllBytes("$oddWork\01.wav")
+    Check 'odd wav: output length' $outBytes.Length (44 + $pcm.Length)
+    Check 'odd wav: audio data identical' ([BitConverter]::ToString($outBytes[44..($outBytes.Length - 1)]) -ceq [BitConverter]::ToString($pcm)) $true
+
+    # --- cdrecord progress and arguments
+    $p1 = [Platter.Core.CdrecordOutput]::ParseProgress('Track 01:   12 of   31 MB written (fifo 100%) [buf  97%]  24.0x.')
+    Check 'progress: kind' $p1.Kind 'Track'
+    Check 'progress: track' $p1.Track 1
+    Check 'progress: done/total' "$($p1.MbDone)/$($p1.MbTotal)" '12/31'
+    Check 'progress: fixating' ([Platter.Core.CdrecordOutput]::ParseProgress('Fixating...')).Kind 'Fixating'
+    Check 'progress: other line' ([Platter.Core.CdrecordOutput]::ParseProgress('Starting new track at sector: 13478')).Kind 'None'
+    $o = New-Object Platter.Windows.BurnOptions
+    Check 'args: defaults' ([Platter.Windows.Burner]::BuildArguments('0,0,0', $o)) 'dev=0,0,0 speed=10 -v -dao -audio -pad -text -eject cuefile=album.cue'
+    $o.Dummy = $true; $o.CdText = $false; $o.Eject = $false; $o.Speed = 4
+    Check 'args: dummy, no text, no eject' ([Platter.Windows.Burner]::BuildArguments('0,1,0', $o)) 'dev=0,1,0 speed=4 -v -dao -audio -pad -dummy cuefile=album.cue'
 
     # --- cdrecord output
     $blank = "Mounted media class:      CD`nMounted media type:       CD-R`ndisk status:              empty`nsession status:           empty`nRemaining writable size:   359844`n"

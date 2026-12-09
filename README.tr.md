@@ -52,7 +52,9 @@ powershell -File tests\run-tests.ps1
 - `build.ps1`, `dist\Platter.exe` dosyasını üretir (yaklaşık 50 KB).
 - `run-tests.ps1`, programı derler ve yapay sesle testleri çalıştırır; sürücüne dokunmaz.
 
-Şu an Platter klasörü yükleyebiliyor, şarkı ve sanatçı adlarını okuyor, parçaları kontrol ediyor, CD sürücülerini listeliyor ve sürücüdeki diskin boş olup olmadığını söylüyor. Yazma henüz yapılmadı.
+Platter klasörü yükleyebiliyor, şarkı ve sanatçı adlarını okuyor, parçaları kontrol ediyor, CD sürücülerini listeliyor, sürücüdeki diskin boş olup olmadığını söylüyor ve albümü şarkı isimleriyle yazıyor. Seçenekler paneli henüz yapılmadı.
+
+Hiçbir şey yazmadan denemek için `dist\Platter.exe "albüm\klasörü" --dry-run` çalıştır: tüm adımları lazer kapalı geçer ve diski boş bırakır.
 
 ## Dizin yapısı
 

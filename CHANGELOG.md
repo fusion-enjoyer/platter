@@ -14,5 +14,9 @@ All notable changes are listed here. The format follows [Keep a Changelog](https
 - `tests/run-tests.ps1` with synthetic audio.
 - Project documents: README (English, Turkish), contributing guide, code of conduct, security policy, agent instructions (`AGENTS.md`), issue and pull request templates, CI build.
 
+- Burning: decodes FLAC (or rewrites WAV) to plain WAV files, builds a gapless cue sheet with CD-Text, asks once for confirmation, burns in disc-at-once mode at 10x, shows progress, ejects the disc, and keeps the computer awake meanwhile.
+- `--dry-run` command-line switch: runs every step with the laser off.
+- Closing the window while burning asks for confirmation; the drive is not touched by other checks during a burn.
+
 ### Not yet
-- Burning. The Burn button only validates for now.
+- The options panel (speed, CD-Text on/off, verify, test run, gaps, eject, language).

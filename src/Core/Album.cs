@@ -14,6 +14,8 @@ namespace Platter.Core
         public int BitsPerSample;
         public long Samples;
         public bool Readable;
+        /// <summary>For WAV files: where the audio data starts in the file.</summary>
+        public long DataOffset;
         /// <summary>From the tags, or from the file name when the file has no title.</summary>
         public string Title = "";
         /// <summary>Empty when the file has no artist tag.</summary>

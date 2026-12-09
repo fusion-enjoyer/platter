@@ -52,7 +52,9 @@ powershell -File tests\run-tests.ps1
 - `build.ps1` produces `dist\Platter.exe` (about 50 KB).
 - `run-tests.ps1` builds and runs the tests with synthetic audio; it never touches your drive.
 
-Right now Platter can load a folder, read titles and artists, check the tracks, list your CD drives and tell whether the disc in the drive is blank. Burning is not built yet.
+Platter can load a folder, read titles and artists, check the tracks, list your CD drives, tell whether the disc in the drive is blank, and burn the album with track titles. The options panel is not built yet.
+
+To rehearse without writing anything, run `dist\Platter.exe "path\to\album" --dry-run`: it goes through every step with the laser off and leaves the disc blank.
 
 ## Layout
 
