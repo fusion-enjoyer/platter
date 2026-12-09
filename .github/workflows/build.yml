@@ -15,7 +15,15 @@ jobs:
         run: powershell -NoProfile -ExecutionPolicy Bypass -File tools\get-tools.ps1
       - name: Build and test
         shell: powershell
-        run: powershell -NoProfile -ExecutionPolicy Bypass -File tests\run-tests.ps1
+        run: |
+          $out = & powershell -NoProfile -ExecutionPolicy Bypass -File tests\run-tests.ps1 2>&1 | Out-String
+          Write-Host $out
+          if ($LASTEXITCODE -ne 0) {
+            # show the end of the output as an annotation so it is readable without signing in
+            $tail = (($out -split "`r?`n") | Where-Object { $_ } | Select-Object -Last 25) -join '%0A'
+            Write-Host "::error title=Build or tests failed::$tail"
+            exit 1
+          }
       - name: Upload build
         uses: actions/upload-artifact@v4
         with:
