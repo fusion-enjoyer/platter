@@ -21,8 +21,14 @@ function Get-Verified([string]$url, [string]$sha, [string]$file) {
     # curl.exe ships with Windows 10 and later; SourceForge answers Invoke-WebRequest with an HTML page instead of the file.
     $curl = Get-Command curl.exe -ErrorAction SilentlyContinue
     if ($curl) {
-        & $curl.Source --silent --show-error --location --fail --output $file $url
-        if ($LASTEXITCODE -ne 0) { throw "Download failed for $url" }
+        $ok = $false
+        foreach ($try in 1..3) {
+            & $curl.Source --silent --show-error --location --fail --output $file $url
+            if ($LASTEXITCODE -eq 0) { $ok = $true; break }
+            Write-Host "Attempt $try failed, retrying..."
+            Start-Sleep -Seconds (3 * $try)
+        }
+        if (-not $ok) { throw "Download failed for $url" }
     }
     else {
         Invoke-WebRequest -Uri $url -OutFile $file -UseBasicParsing
@@ -36,7 +42,7 @@ try {
     $zip = Join-Path $work 'flac.zip'
     Get-Verified $flacUrl $flacSha $zip
     Expand-Archive $zip -DestinationPath (Join-Path $work 'flac') -Force
-    foreach ($n in 'flac.exe', 'metaflac.exe') {
+    foreach ($n in 'flac.exe', 'metaflac.exe', 'libFLAC.dll') {
         $f = Get-ChildItem (Join-Path $work 'flac') -Recurse -Filter $n | Where-Object FullName -match 'Win64' | Select-Object -First 1
         if (-not $f) { throw "$n not found in the FLAC archive." }
         Copy-Item $f.FullName $bin -Force

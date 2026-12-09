@@ -84,6 +84,7 @@ These save hours; trust them unless you re-verify.
   ```
   One `FILE` per track with `INDEX 01 00:00:00` gives gapless playback. Titles must pass through `CdText.Clean` (no double quotes, ASCII only).
 - `cdrecord -dummy` simulates the whole burn with the laser off; use it to validate a cue sheet before spending a disc. It takes about as long as a real burn.
+- `flac.exe` needs `libFLAC.dll` in the same folder (`get-tools.ps1` copies it). A machine that happens to have FLAC on its PATH hides this; CI, which is clean, does not. Test tool changes with winget/PATH entries removed.
 - FLAC to WAV: `flac -d -s -f -o 01.wav input.flac`. Reject anything that is not 44.1 kHz, 16-bit, 2 channels before decoding.
 - Read-back verification works by raw-reading audio sectors (`IOCTL_CDROM_RAW_READ`, `0x2403E`, track mode 2) and comparing with the decoded audio; on the reference drive the read offset was 0. `cdda2wav` misreports the track count on these discs and `readcd -c2scan` hung, so do not rely on them.
 - SourceForge answers PowerShell's `Invoke-WebRequest` with an HTML page; use `curl.exe` and verify the checksum (see `tools/get-tools.ps1`).
