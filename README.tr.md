@@ -38,6 +38,16 @@ Platter, bir albüm klasörünü ses CD'sine yazmak için yapılmış küçük v
 
 Yazma işini [cdrtools](https://cdrtools.sourceforge.net/)'un `cdrecord` aracı, FLAC çözmeyi [Xiph FLAC](https://xiph.org/flac/) araçları yapar. İkisi de bu depoda bulunmaz; `tools/` altındaki bir betik onları resmi kaynaklarından getirecek.
 
+## Derleme (Windows)
+
+SDK gerekmez; Windows'la gelen C# derleyicisi yeter.
+
+```
+powershell -File tools\build.ps1
+```
+
+Bu komut `dist\Platter.exe` dosyasını üretir (yaklaşık 40 KB). Şu an klasör yükleyebiliyor, parçaları kontrol edebiliyor ve CD sürücülerini listeliyor; yazma henüz yapılmadı.
+
 ## Dizin yapısı
 
 ```

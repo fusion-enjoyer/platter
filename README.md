@@ -38,6 +38,16 @@ Platter is a small, single-purpose tool for burning an album folder to an audio 
 
 Burning is done by [cdrtools](https://cdrtools.sourceforge.net/)' `cdrecord`, and FLAC decoding by the [Xiph FLAC](https://xiph.org/flac/) tools. Neither is bundled in this repository; a script in `tools/` will fetch them from their official sources.
 
+## Build (Windows)
+
+No SDK needed; the C# compiler that ships with Windows is enough.
+
+```
+powershell -File tools\build.ps1
+```
+
+This produces `dist\Platter.exe` (about 40 KB). Right now it can load a folder, check the tracks and list your CD drives; burning is not built yet.
+
 ## Layout
 
 ```
