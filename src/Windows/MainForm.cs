@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.Drawing;
 using System.IO;
 using System.Text;
+using System.Threading;
 using System.Windows.Forms;
 using Platter.Core;
 
@@ -10,13 +11,21 @@ namespace Platter.Windows
 {
     public class MainForm : Form
     {
+        static readonly Color Grey = Color.FromArgb(110, 112, 118);
+        static readonly Color Green = Color.FromArgb(46, 125, 50);
+        static readonly Color Red = Color.FromArgb(183, 28, 28);
+
         readonly DropPanel drop = new DropPanel();
         readonly Label driveLabel = new Label();
         readonly ComboBox drives = new ComboBox();
+        readonly Label discLabel = new Label();
         readonly Label status = new Label();
         readonly Button burn = new Button();
         readonly Label note = new Label();
         Album album;
+        DiscStatus disc = new DiscStatus();
+        bool checking;
+        bool recheck;
 
         public MainForm(string startFolder)
         {
@@ -47,13 +56,17 @@ namespace Platter.Windows
             };
 
             driveLabel.Text = L.S("Drive", "Sürücü");
-            driveLabel.ForeColor = Color.FromArgb(110, 112, 118);
+            driveLabel.ForeColor = Grey;
             driveLabel.SetBounds(24, 202, 352, 20);
 
             drives.DropDownStyle = ComboBoxStyle.DropDownList;
             drives.SetBounds(24, 224, 352, 28);
+            drives.SelectedIndexChanged += delegate { RefreshDisc(); };
 
-            status.SetBounds(24, 266, 352, 80);
+            discLabel.SetBounds(24, 258, 352, 22);
+            discLabel.ForeColor = Grey;
+
+            status.SetBounds(24, 290, 352, 62);
             status.ForeColor = Color.FromArgb(60, 62, 68);
 
             burn.Text = L.S("Burn", "Yaz");
@@ -70,7 +83,7 @@ namespace Platter.Windows
             note.ForeColor = Color.FromArgb(140, 142, 148);
             note.TextAlign = ContentAlignment.MiddleCenter;
 
-            Controls.AddRange(new Control[] { drop, driveLabel, drives, status, burn, note });
+            Controls.AddRange(new Control[] { drop, driveLabel, drives, discLabel, status, burn, note });
 
             DragEnter += OnDragEnter;
             DragDrop += OnDragDrop;
@@ -78,7 +91,11 @@ namespace Platter.Windows
             drop.DragDrop += OnDragDrop;
             DragLeave += delegate { SetHot(false); };
             drop.DragLeave += delegate { SetHot(false); };
-            Activated += delegate { LoadDrives(); };
+            Activated += delegate
+            {
+                LoadDrives();
+                if (!checking) RefreshDisc();
+            };
             Shown += delegate { ActiveControl = drop; };
 
             ShowEmpty();
@@ -143,22 +160,26 @@ namespace Platter.Windows
                 return;
             }
 
-            drop.Title = album.Name;
+            drop.Title = album.Title;
             if (album.Tracks.Count == 0)
             {
                 drop.Subtitle = L.S("No tracks", "Parça yok");
-                status.Text = L.S("This folder has no FLAC or WAV files.", "Bu klasörde FLAC ya da WAV dosyası yok.");
             }
             else
             {
-                drop.Subtitle = album.Tracks.Count + L.S(" tracks · ", " parça · ") + album.Minutes + L.S(" min", " dk");
-                status.Text = Problems(album);
+                string counts = album.Tracks.Count + L.S(" tracks · ", " parça · ") + album.Minutes + L.S(" min", " dk");
+                drop.Subtitle = album.Artist.Length > 0 ? album.Artist + " · " + counts : counts;
             }
             drop.Invalidate();
+            UpdateStatus();
         }
 
+        // What is wrong with the album itself; empty when it is fine.
         static string Problems(Album a)
         {
+            if (a.Tracks.Count == 0)
+                return L.S("This folder has no FLAC or WAV files.", "Bu klasörde FLAC ya da WAV dosyası yok.");
+
             StringBuilder text = new StringBuilder();
             List<TrackInfo> unreadable = a.Unreadable;
             List<TrackInfo> wrong = a.WrongFormat;
@@ -168,8 +189,6 @@ namespace Platter.Windows
                 text.AppendLine(L.S("Not 44.1 kHz / 16-bit stereo: ", "44.1 kHz / 16 bit stereo değil: ") + Names(wrong));
             if (!a.FitsOnCd)
                 text.AppendLine(L.S("Too long for a CD: ", "CD için çok uzun: ") + a.Minutes + L.S(" min (limit 79).", " dk (sınır 79)."));
-            if (text.Length == 0)
-                return L.S("Ready to burn.", "Yazmaya hazır.");
             return text.ToString().TrimEnd();
         }
 
@@ -182,38 +201,130 @@ namespace Platter.Windows
             return text;
         }
 
+        void UpdateStatus()
+        {
+            if (album == null) { status.Text = ""; return; }
+
+            string problems = Problems(album);
+            if (problems.Length > 0) { status.Text = problems; return; }
+
+            if (disc.Kind == DiscKind.Blank)
+            {
+                if (album.TotalSectors > disc.FreeSectors)
+                    status.Text = L.S("The album is ", "Albüm ") + album.Minutes + L.S(" min but the disc holds ", " dk, disk ") + disc.FreeMinutes + L.S(" min.", " dk alıyor.");
+                else
+                    status.Text = L.S("Ready to burn.", "Yazmaya hazır.");
+            }
+            else
+            {
+                status.Text = L.S("The album is fine. Insert a blank CD-R.", "Albüm uygun. Boş bir CD-R tak.");
+            }
+        }
+
         void LoadDrives()
         {
-            string selected = drives.SelectedItem == null ? null : ((DriveItem)drives.SelectedItem).Letter;
+            string selected = drives.SelectedItem is DriveItem ? ((DriveItem)drives.SelectedItem).Letter : null;
             List<DriveItem> found = DriveList.Find();
 
-            bool same = found.Count == drives.Items.Count;
+            bool same = found.Count > 0 && found.Count == drives.Items.Count;
             for (int i = 0; same && i < found.Count; i++)
-                same = ((DriveItem)drives.Items[i]).Letter == found[i].Letter;
+                same = drives.Items[i] is DriveItem && ((DriveItem)drives.Items[i]).Letter == found[i].Letter;
             if (same) return;
+            if (found.Count == 0 && drives.Items.Count == 1 && !(drives.Items[0] is DriveItem)) return;
 
             drives.Items.Clear();
-            foreach (DriveItem d in found) drives.Items.Add(d);
             if (found.Count == 0)
             {
                 drives.Items.Add(L.S("No CD drive found", "CD sürücüsü bulunamadı"));
                 drives.Enabled = false;
-            }
-            else
-            {
-                drives.Enabled = true;
-                int index = 0;
-                for (int i = 0; i < found.Count; i++) if (found[i].Letter == selected) index = i;
-                drives.SelectedIndex = index;
+                drives.SelectedIndex = 0;
                 return;
             }
-            drives.SelectedIndex = 0;
+            foreach (DriveItem d in found) drives.Items.Add(d);
+            drives.Enabled = true;
+            int index = 0;
+            for (int i = 0; i < found.Count; i++) if (found[i].Letter == selected) index = i;
+            drives.SelectedIndex = index;
+        }
+
+        // Looks at the disc on a worker thread; cdrecord can take several seconds.
+        void RefreshDisc()
+        {
+            if (checking) { recheck = true; return; }
+            DriveItem drive = drives.SelectedItem as DriveItem;
+            if (drive == null)
+            {
+                disc = new DiscStatus();
+                discLabel.Text = "";
+                UpdateStatus();
+                return;
+            }
+
+            checking = true;
+            disc = new DiscStatus();
+            discLabel.ForeColor = Grey;
+            discLabel.Text = L.S("Checking the disc…", "Disk kontrol ediliyor…");
+            UpdateStatus();
+
+            ThreadPool.QueueUserWorkItem(delegate
+            {
+                DiscStatus result = DiscCheck.Check(drive);
+                try
+                {
+                    BeginInvoke((MethodInvoker)delegate
+                    {
+                        checking = false;
+                        disc = result;
+                        ShowDisc();
+                        UpdateStatus();
+                        if (recheck) { recheck = false; RefreshDisc(); }
+                    });
+                }
+                catch (InvalidOperationException) { } // the window was closed meanwhile
+            });
+        }
+
+        void ShowDisc()
+        {
+            discLabel.ForeColor = Red;
+            switch (disc.Kind)
+            {
+                case DiscKind.Blank:
+                    discLabel.ForeColor = Green;
+                    discLabel.Text = L.S("Blank ", "Boş ") + disc.MediaType + " · " + disc.FreeMinutes + L.S(" min free", " dk boş");
+                    break;
+                case DiscKind.NoDisc:
+                    discLabel.ForeColor = Grey;
+                    discLabel.Text = L.S("No disc in the drive.", "Sürücüde disk yok.");
+                    break;
+                case DiscKind.NotBlank:
+                    discLabel.Text = L.S("This disc isn't blank. Use a new CD-R.", "Bu disk boş değil. Yeni bir CD-R kullan.");
+                    break;
+                case DiscKind.NotCd:
+                    discLabel.Text = L.S("This isn't a CD. Use a blank CD-R.", "Bu bir CD değil. Boş bir CD-R kullan.");
+                    break;
+                case DiscKind.Error:
+                    if (disc.Detail == "tools")
+                        discLabel.Text = L.S("CD tools missing. Run tools\\get-tools.ps1.", "CD araçları yok. tools\\get-tools.ps1 çalıştır.");
+                    else if (disc.Detail == "match")
+                        discLabel.Text = L.S("Couldn't identify the drive.", "Sürücü tanınamadı.");
+                    else if (disc.Detail == "timeout")
+                        discLabel.Text = L.S("The drive didn't answer.", "Sürücü yanıt vermedi.");
+                    else
+                        discLabel.Text = L.S("Couldn't read the drive.", "Sürücü okunamadı.");
+                    break;
+                default:
+                    discLabel.Text = "";
+                    break;
+            }
         }
 
         void OnBurn()
         {
+            note.Text = "";
             if (album == null) { status.Text = L.S("Choose a music folder first.", "Önce bir müzik klasörü seç."); return; }
-            if (!album.Ready) { status.Text = Problems(album); return; }
+            if (!album.Ready) { UpdateStatus(); return; }
+            if (disc.Kind != DiscKind.Blank) { RefreshDisc(); return; }
             note.Text = L.S("Burning isn't built yet.", "Yazma henüz eklenmedi.");
         }
     }

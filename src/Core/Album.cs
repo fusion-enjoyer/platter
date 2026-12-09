@@ -14,6 +14,10 @@ namespace Platter.Core
         public int BitsPerSample;
         public long Samples;
         public bool Readable;
+        /// <summary>From the tags, or from the file name when the file has no title.</summary>
+        public string Title = "";
+        /// <summary>Empty when the file has no artist tag.</summary>
+        public string Artist = "";
 
         public bool CdFormat
         {
@@ -34,7 +38,12 @@ namespace Platter.Core
         public const long CdSectors = 359844;
 
         public string Folder;
+        /// <summary>The folder's name.</summary>
         public string Name;
+        /// <summary>The ALBUM tag of the first track, or the folder name.</summary>
+        public string Title;
+        /// <summary>ALBUMARTIST, else the artist all tracks share, else "Various Artists".</summary>
+        public string Artist = "";
         public List<TrackInfo> Tracks = new List<TrackInfo>();
 
         public long TotalSectors
@@ -96,15 +105,51 @@ namespace Platter.Core
             }
             files.Sort(new NaturalComparer());
 
+            string albumTag = "";
+            string albumArtistTag = "";
             foreach (string file in files)
             {
                 TrackInfo track = new TrackInfo();
                 track.Path = file;
                 track.FileName = System.IO.Path.GetFileName(file);
                 track.Readable = AudioHeader.Read(track);
+                track.Title = TitleFromFileName(track.FileName);
+
+                if (track.Readable && file.EndsWith(".flac", StringComparison.OrdinalIgnoreCase))
+                {
+                    Dictionary<string, string> tags = FlacTags.Read(file);
+                    string value;
+                    if (tags.TryGetValue("TITLE", out value) && value.Length > 0) track.Title = value;
+                    if (tags.TryGetValue("ARTIST", out value)) track.Artist = value;
+                    if (albumTag.Length == 0 && tags.TryGetValue("ALBUM", out value)) albumTag = value;
+                    if (albumArtistTag.Length == 0 && tags.TryGetValue("ALBUMARTIST", out value)) albumArtistTag = value;
+                }
                 album.Tracks.Add(track);
             }
+
+            album.Title = albumTag.Length > 0 ? albumTag : album.Name;
+            album.Artist = albumArtistTag.Length > 0 ? albumArtistTag : CommonArtist(album.Tracks);
             return album;
+        }
+
+        /// <summary>"01. Moon Over The Castle.flac" becomes "Moon Over The Castle".</summary>
+        public static string TitleFromFileName(string fileName)
+        {
+            string name = System.IO.Path.GetFileNameWithoutExtension(fileName);
+            string stripped = System.Text.RegularExpressions.Regex.Replace(name, @"^\s*\d+\s*[-._)\]]*\s*", "").Trim();
+            return stripped.Length > 0 ? stripped : name.Trim();
+        }
+
+        static string CommonArtist(List<TrackInfo> tracks)
+        {
+            string common = null;
+            foreach (TrackInfo t in tracks)
+            {
+                if (t.Artist.Length == 0) return "Various Artists";
+                if (common == null) common = t.Artist;
+                else if (!common.Equals(t.Artist, StringComparison.OrdinalIgnoreCase)) return "Various Artists";
+            }
+            return common ?? "";
         }
     }
 
