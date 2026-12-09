@@ -63,10 +63,14 @@ try {
     # --- FLAC tags
     $flac = Join-Path $root 'tools\bin\flac.exe'
     if (Test-Path $flac) {
+        function Invoke-Flac {
+            $text = & $flac @args 2>&1 | Out-String
+            if ($LASTEXITCODE -ne 0) { throw "flac failed with exit code $LASTEXITCODE`: $text" }
+        }
         $album = Join-Path $tmp 'tagged'; New-Item -ItemType Directory $album | Out-Null
         New-Wav "$tmp\a.wav" 44100 4 220; New-Wav "$tmp\b.wav" 44100 4 330
-        & $flac -s -f --tag="TITLE=Caf$([char]0xE9) Song" --tag='artist=First Artist' --tag='ALBUM=Test Album' --tag='ALBUMARTIST=The Label' -o "$album\01 a.flac" "$tmp\a.wav"
-        & $flac -s -f --tag='Artist=Second Artist' -o "$album\02 Plain Name.flac" "$tmp\b.wav"
+        Invoke-Flac -s -f --tag="TITLE=Caf$([char]0xE9) Song" --tag='artist=First Artist' --tag='ALBUM=Test Album' --tag='ALBUMARTIST=The Label' -o "$album\01 a.flac" "$tmp\a.wav"
+        Invoke-Flac -s -f --tag='Artist=Second Artist' -o "$album\02 Plain Name.flac" "$tmp\b.wav"
         $t = [Platter.Core.AlbumScanner]::Scan($album)
         Check 'flac: ready' $t.Ready $true
         Check 'flac: title tag' $t.Tracks[0].Title "Caf$([char]0xE9) Song"
@@ -78,7 +82,7 @@ try {
         Check 'flac: sectors' $t.Tracks[0].Sectors 300
 
         Remove-Item "$album\01 a.flac"
-        & $flac -s -f --tag='Artist=First Artist' -o "$album\01 a.flac" "$tmp\a.wav"
+        Invoke-Flac -s -f --tag='Artist=First Artist' -o "$album\01 a.flac" "$tmp\a.wav"
         Check 'flac: different artists -> Various Artists' ([Platter.Core.AlbumScanner]::Scan($album)).Artist 'Various Artists'
     }
     else { Write-Host 'SKIP  FLAC tag tests (tools\bin\flac.exe not found)' -ForegroundColor Yellow }
