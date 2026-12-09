@@ -1,0 +1,9 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256" width="256" height="256" role="img">
+  <title>Platter</title>
+  <circle cx="128" cy="128" r="120" fill="#2a2c31"/>
+  <circle cx="128" cy="128" r="92" fill="none" stroke="#3b3e45" stroke-width="2"/>
+  <circle cx="128" cy="128" r="66" fill="none" stroke="#3b3e45" stroke-width="2"/>
+  <circle cx="128" cy="128" r="44" fill="#e8a23a"/>
+  <circle cx="128" cy="128" r="12" fill="#2a2c31"/>
+  <path d="M128 8 A120 120 0 0 1 248 128" fill="none" stroke="#ffffff" stroke-opacity="0.18" stroke-width="6" stroke-linecap="round"/>
+</svg>

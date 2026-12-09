@@ -1,0 +1,20 @@
+# build output
+bin/
+obj/
+dist/
+
+# downloaded helper tools (fetched by tools/get-tools.ps1)
+tools/bin/
+
+# audio and temporary data must never be committed
+*.flac
+*.wav
+*.pcm
+*.cue
+*.mp3
+
+# editor and OS
+.vs/
+.vscode/
+Thumbs.db
+desktop.ini
