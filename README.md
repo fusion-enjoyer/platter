@@ -38,15 +38,21 @@ Platter is a small, single-purpose tool for burning an album folder to an audio 
 
 Burning is done by [cdrtools](https://cdrtools.sourceforge.net/)' `cdrecord`, and FLAC decoding by the [Xiph FLAC](https://xiph.org/flac/) tools. Neither is bundled in this repository; a script in `tools/` will fetch them from their official sources.
 
-## Build (Windows)
+## Build and test (Windows)
 
 No SDK needed; the C# compiler that ships with Windows is enough.
 
 ```
+powershell -File tools\get-tools.ps1
 powershell -File tools\build.ps1
+powershell -File tests\run-tests.ps1
 ```
 
-This produces `dist\Platter.exe` (about 40 KB). Right now it can load a folder, check the tracks and list your CD drives; burning is not built yet.
+- `get-tools.ps1` downloads `flac` and `cdrecord` from their official sources into `tools\bin` and checks their SHA-256 checksums.
+- `build.ps1` produces `dist\Platter.exe` (about 50 KB).
+- `run-tests.ps1` builds and runs the tests with synthetic audio; it never touches your drive.
+
+Right now Platter can load a folder, read titles and artists, check the tracks, list your CD drives and tell whether the disc in the drive is blank. Burning is not built yet.
 
 ## Layout
 
@@ -63,6 +69,8 @@ tools/          helper scripts
 Platter was written entirely with Claude, an AI assistant. The author wanted one simple tool for burning an album to a CD and did not want to deal with large, messy, aging burning suites, so this exists instead.
 
 It is published as is. You are free to use it, change it and fork it however you like, under the MIT license. The author is not interested in debates about AI-written code; if you want it done differently, fork it.
+
+Contributions are welcome: see [CONTRIBUTING.md](CONTRIBUTING.md). AI coding agents should start with [AGENTS.md](AGENTS.md). Security reports: [SECURITY.md](SECURITY.md). Changes: [CHANGELOG.md](CHANGELOG.md).
 
 ## Legal note
 

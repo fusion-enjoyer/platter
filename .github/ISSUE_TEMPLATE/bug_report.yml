@@ -1,0 +1,49 @@
+name: Bug report / Hata bildirimi
+description: Something doesn't work as it should / Bir şey olması gerektiği gibi çalışmıyor
+labels: [bug]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Please don't attach music files. / Lütfen müzik dosyası ekleme.
+  - type: textarea
+    id: what
+    attributes:
+      label: What happened? / Ne oldu?
+      description: What did you do, what did you expect, what happened instead? / Ne yaptın, ne bekledin, ne oldu?
+    validations:
+      required: true
+  - type: input
+    id: version
+    attributes:
+      label: Platter version / Platter sürümü
+      placeholder: "0.1.0 or commit hash"
+    validations:
+      required: true
+  - type: input
+    id: windows
+    attributes:
+      label: Windows version / Windows sürümü
+      placeholder: "Windows 10 22H2"
+  - type: input
+    id: drive
+    attributes:
+      label: CD drive model and disc brand / CD sürücü modeli ve disk markası
+      placeholder: "ASUS SDRW-08V1M-U, Verbatim CD-R"
+  - type: dropdown
+    id: where
+    attributes:
+      label: Where did it go wrong? / Nerede sorun çıktı?
+      options:
+        - Choosing the folder / Klasör seçme
+        - Checking the tracks / Parça kontrolü
+        - Drive or disc detection / Sürücü ya da disk algılama
+        - Burning / Yazma
+        - Playing the disc afterwards / Diski çalarken
+        - Other / Diğer
+  - type: textarea
+    id: logs
+    attributes:
+      label: Messages or screenshots / Mesajlar ya da ekran görüntüsü
+      description: Remove personal paths first. / Önce kişisel yolları sil.
+      render: text

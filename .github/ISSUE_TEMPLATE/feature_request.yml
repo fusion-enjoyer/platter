@@ -1,0 +1,19 @@
+name: Feature request / Özellik isteği
+description: Suggest an improvement / Bir iyileştirme öner
+labels: [enhancement]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Platter is meant to stay small. Please read the [out-of-scope list](https://github.com/fusion-enjoyer/platter/blob/main/AGENTS.md#out-of-scope) first.
+        / Platter küçük kalmak için yapıldı. Önce [kapsam dışı listesine](https://github.com/fusion-enjoyer/platter/blob/main/AGENTS.md#out-of-scope) bak.
+  - type: textarea
+    id: problem
+    attributes:
+      label: What problem do you want to solve? / Hangi sorunu çözmek istiyorsun?
+    validations:
+      required: true
+  - type: textarea
+    id: idea
+    attributes:
+      label: What would you like to happen? / Ne olmasını istersin?

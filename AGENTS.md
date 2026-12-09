@@ -1,0 +1,94 @@
+# AGENTS.md
+
+Instructions for AI coding agents (and humans in a hurry) working in this repository. Read this first; it is kept short and current. If something here is wrong, fix it in the same change.
+
+## What Platter is
+
+A tiny desktop tool that burns a folder of FLAC/WAV files to a standard audio CD. One window, one button. Windows first, Linux later. MIT licensed. Public docs are bilingual (English and Turkish).
+
+## Status and roadmap
+
+| Step | What | State |
+|---|---|---|
+| 1 | Window, folder drop, track checks, drive list | done |
+| 2 | Tags (title/artist), CD-Text cleaning, blank-disc check | done |
+| 3 | Burning: decode, cue sheet with CD-Text, confirmation, progress, eject | next |
+| 4 | Options (speed, CD-Text on/off, verify, test run, gap, eject, language), polish, screenshots | planned |
+| 5 | Linux front end over the same Core | later |
+
+## Hard constraints
+
+- **Windows build uses only what ships with Windows.** C# 5 via `csc.exe` from .NET Framework 4 (`%WINDIR%\Microsoft.NET\Framework64\v4.0.30319`). No SDK, no NuGet, no new runtime dependencies. This means **no C# 6+ syntax**: no `?.`, no `$"..."`, no `nameof`, no expression-bodied members, no `out var`, no auto-property initializers.
+- **`src/Core` has no UI and no Windows-only APIs.** It must stay reusable on Linux. Anything that touches WinForms, WMI, drive letters or the registry goes in `src/Windows`.
+- **External tools run as separate processes** (`cdrecord`, `flac`). They are never committed; `tools/get-tools.ps1` downloads them with pinned SHA-256 checksums into `tools/bin/` (git-ignored). Do not bundle binaries or link them in.
+- **Never burn a disc, and never delete or overwrite user files, unless the user explicitly asked.** Tests must not touch an optical drive. Use `cdrecord -dummy` for rehearsals.
+- **No personal data in the repository**: no real names, e-mail addresses, home paths, drive serials or user music. Screenshots must come from synthetic data. Commits use the project's GitHub no-reply identity.
+
+## Commands
+
+```
+powershell -File tools\get-tools.ps1     # once: fetch flac + cdrecord into tools\bin
+powershell -File tools\build.ps1         # build dist\Platter.exe
+powershell -File tests\run-tests.ps1     # build + run all tests, exit code 0 = pass
+powershell -File tools\make-logo.ps1     # regenerate assets\logo.png and platter.ico
+```
+
+`tests/run-tests.ps1` generates synthetic audio in the temp folder; it needs `tools\bin\flac.exe` only for the FLAC-tag tests (skipped otherwise). Run it before every commit that touches `src/`.
+
+## Layout
+
+```
+src/Core/
+  Album.cs        Album, TrackInfo, AlbumScanner (folder scan, tags, natural sort, sector math)
+  AudioHeader.cs  FLAC/WAV header parsing, no decoding
+  FlacTags.cs     Vorbis comments from FLAC, pure C#
+  CdText.cs       makes titles safe for CD-Text (ASCII only, 80 chars)
+  Disc.cs         DiscStatus, and parsers for cdrecord -minfo / -scanbus output
+src/Windows/
+  Program.cs      entry point (DPI aware)
+  MainForm.cs     the window; disc checks run on a worker thread
+  DropPanel.cs    the drop target control
+  DriveList.cs    optical drives via WMI (letter + model)
+  Tools.cs        finds/runs helper tools, DiscCheck (scanbus + minfo)
+  Strings.cs      L.S(english, turkish) language switch
+tools/            build, get-tools, make-logo scripts
+tests/            run-tests.ps1
+assets/           logo (SVG source, PNG, ICO)
+```
+
+## Conventions
+
+- **Every user-visible string goes through `L.S("English", "Türkçe")`.** Add both languages in the same change. Keep sentences short, sentence case, no exclamation marks, no trailing period on labels.
+- **When behaviour users can see changes, update `README.md` and `README.tr.md` together, plus `CHANGELOG.md`.** Keep the two READMEs in sync.
+- Parsing of external program output belongs in `Core` as a pure function with a test (see `CdrecordOutput` and its tests), not inline in the UI.
+- Long work (anything that runs a tool) must not block the UI thread; marshal results back with `BeginInvoke`.
+- Avoid non-ASCII characters in `.ps1` files: Windows PowerShell 5.1 reads BOM-less files as ANSI. Build such strings from `[char]` codes.
+- Commit messages: short imperative subject ("Add blank-disc check"), body only when the why is not obvious. One logical change per commit.
+- Prefer small, boring code over clever code. No new dependency without a strong reason.
+
+## Facts about the burning tools (verified on real hardware)
+
+These save hours; trust them unless you re-verify.
+
+- `cdrecord -scanbus` lists drives as `bus,target,lun` (for example `0,0,0`). **cdrecord on Windows cannot address a drive by letter.** Map a Windows drive to its address by matching the model name from WMI (`Win32_CDROMDrive.Caption`) against the scanbus entry (`CdrecordOutput.Match`).
+- `cdrecord dev=0,0,0 -minfo` reports `Mounted media class`, `Mounted media type`, `disk status` (`empty` for blank) and `Remaining writable size` in sectors (a blank 80-minute CD-R is 359844). With no disc, those fields are absent.
+- An audio CD that plays everywhere: `cdrecord dev=0,0,0 speed=10 -dao -audio -pad -text cuefile=album.cue`, run in a folder holding 44.1 kHz/16-bit WAV files named in the cue sheet. Disc-at-once mode finalizes the disc. The cue sheet carries CD-Text:
+  ```
+  PERFORMER "Album artist"
+  TITLE "Album title"
+  FILE "01.wav" WAVE
+    TRACK 01 AUDIO
+      TITLE "Song"
+      PERFORMER "Artist"
+      INDEX 01 00:00:00
+  ```
+  One `FILE` per track with `INDEX 01 00:00:00` gives gapless playback. Titles must pass through `CdText.Clean` (no double quotes, ASCII only).
+- `cdrecord -dummy` simulates the whole burn with the laser off; use it to validate a cue sheet before spending a disc. It takes about as long as a real burn.
+- FLAC to WAV: `flac -d -s -f -o 01.wav input.flac`. Reject anything that is not 44.1 kHz, 16-bit, 2 channels before decoding.
+- Read-back verification works by raw-reading audio sectors (`IOCTL_CDROM_RAW_READ`, `0x2403E`, track mode 2) and comparing with the decoded audio; on the reference drive the read offset was 0. `cdda2wav` misreports the track count on these discs and `readcd -c2scan` hung, so do not rely on them.
+- SourceForge answers PowerShell's `Invoke-WebRequest` with an HTML page; use `curl.exe` and verify the checksum (see `tools/get-tools.ps1`).
+- Hold the drive open for as short a time as possible: every `cdrecord` call spins it up. Check the disc on window activation and on drive change, not on a timer.
+
+## Out of scope
+
+MP3 and other formats, resampling or converting to 44.1 kHz/16-bit, erasing discs, copying discs, data CDs, DVD/Blu-ray, cover art, online lookups. Say no to these unless the maintainer changes this file.

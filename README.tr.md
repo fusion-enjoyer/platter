@@ -38,15 +38,21 @@ Platter, bir albüm klasörünü ses CD'sine yazmak için yapılmış küçük v
 
 Yazma işini [cdrtools](https://cdrtools.sourceforge.net/)'un `cdrecord` aracı, FLAC çözmeyi [Xiph FLAC](https://xiph.org/flac/) araçları yapar. İkisi de bu depoda bulunmaz; `tools/` altındaki bir betik onları resmi kaynaklarından getirecek.
 
-## Derleme (Windows)
+## Derleme ve test (Windows)
 
 SDK gerekmez; Windows'la gelen C# derleyicisi yeter.
 
 ```
+powershell -File tools\get-tools.ps1
 powershell -File tools\build.ps1
+powershell -File tests\run-tests.ps1
 ```
 
-Bu komut `dist\Platter.exe` dosyasını üretir (yaklaşık 40 KB). Şu an klasör yükleyebiliyor, parçaları kontrol edebiliyor ve CD sürücülerini listeliyor; yazma henüz yapılmadı.
+- `get-tools.ps1`, `flac` ve `cdrecord`'u resmî kaynaklarından `tools\bin` klasörüne indirir ve SHA-256 özetlerini kontrol eder.
+- `build.ps1`, `dist\Platter.exe` dosyasını üretir (yaklaşık 50 KB).
+- `run-tests.ps1`, programı derler ve yapay sesle testleri çalıştırır; sürücüne dokunmaz.
+
+Şu an Platter klasörü yükleyebiliyor, şarkı ve sanatçı adlarını okuyor, parçaları kontrol ediyor, CD sürücülerini listeliyor ve sürücüdeki diskin boş olup olmadığını söylüyor. Yazma henüz yapılmadı.
 
 ## Dizin yapısı
 
@@ -63,6 +69,8 @@ tools/          yardımcı betikler
 Platter tamamen bir yapay zekâ asistanı olan Claude ile yazıldı. Yazar, bir albümü CD'ye yazmak için tek ve basit bir araç istedi; büyük, karmaşık ve eskimiş yazma paketleriyle uğraşmak istemediği için bu araç ortaya çıktı.
 
 Olduğu gibi yayınlanıyor. MIT lisansı altında dilediğin gibi kullanabilir, değiştirebilir ve fork'layabilirsin. Yazar, yapay zekâyla yazılmış kod tartışmalarıyla ilgilenmiyor; farklı olmasını istersen fork'la.
+
+Katkılar memnuniyetle karşılanır: [CONTRIBUTING.md](CONTRIBUTING.md). Yapay zekâ kodlama ajanları [AGENTS.md](AGENTS.md) ile başlamalı. Güvenlik bildirimleri: [SECURITY.md](SECURITY.md). Değişiklikler: [CHANGELOG.md](CHANGELOG.md).
 
 ## Yasal not
 

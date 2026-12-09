@@ -1,0 +1,23 @@
+name: build
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+jobs:
+  windows:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Fetch helper tools
+        shell: powershell
+        run: powershell -NoProfile -ExecutionPolicy Bypass -File tools\get-tools.ps1
+      - name: Build and test
+        shell: powershell
+        run: powershell -NoProfile -ExecutionPolicy Bypass -File tests\run-tests.ps1
+      - name: Upload build
+        uses: actions/upload-artifact@v4
+        with:
+          name: Platter-windows
+          path: dist/Platter.exe
