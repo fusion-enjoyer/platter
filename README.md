@@ -10,14 +10,14 @@ Platter is a small, single-purpose tool for burning an album folder to an audio 
 
 <p align="center">
   <img src="docs/screenshots/en-ready.png" alt="Platter with an album loaded and a blank CD-R in the drive" width="320">
-  <img src="docs/screenshots/en-options.png" alt="Platter with the options panel open" width="320">
+  <img src="docs/screenshots/en-options.png" alt="Platter in dark mode with the options panel open" width="440">
 </p>
 
 ## Using it
 
 1. Drop music on the window: a whole album folder, or single files from anywhere. Every drop adds to the list.
-2. Arrange the list: drag rows to reorder (or Alt+Up/Down), click × or press Delete to remove, double-click a title (or F2) to rename it, **Sort A-Z** to order by file name.
-3. Check the disc name and artist at the top; they are filled in from the tags or the folder name and written to the disc as CD-Text. File names like `Artist - Title.wav` are split into artist and title.
+2. Arrange the list: drag a row and the others slide out of its way (or use Alt+Up/Down), click × or press Delete to remove, double-click a title or an artist (or F2) to edit it and Tab to jump to the next field, **Sort A-Z** to order by file name.
+3. Check the disc name and disc artist at the top; they are filled in from the tags or the folder name and written to the disc as CD-Text. Every track has its own artist too, so a mix can name each one. File names like `Artist - Title.wav` are split into artist and title.
 4. Insert a blank CD-R. The bar under the list shows how much of the disc the list will fill and turns red if it doesn't fit.
 5. Press **Burn** and confirm. Platter prepares the tracks, burns the disc, reads it back to check it, and opens the tray.
 
@@ -25,17 +25,18 @@ Nothing is written before you confirm, and the confirmation says exactly what wi
 
 ## Options
 
-Click **Options** above the drive list. Your choices are remembered in `%APPDATA%\Platter\settings.ini`.
+Click **Options** above the drive list; they open in a column on the right. Hover a setting or its ⓘ icon to see what it does. Your choices are remembered in `%APPDATA%\Platter\settings.ini`.
 
 | Option | Values | Default | What it does |
 |---|---|---|---|
-| Write speed | Automatic, 4x, 8x, 10x, 16x, 24x | 10x | Slower burns are kinder to older players. |
-| Gap between tracks | None, 2 seconds | None | None keeps live albums and mixes seamless. |
-| Language | Windows language, English, Türkçe | Windows language | Interface language. |
+| Disc write speed | Automatic, 4x, 8x, 10x, 16x, 24x | 10x | Slower burns are kinder to older players. |
+| Pause between tracks | 0 to 5 seconds | 0 seconds | 0 keeps live albums and mixes seamless. |
+| App language | English, Türkçe | Türkçe on a Turkish Windows, otherwise English | Platter's own buttons and messages. |
 | Track titles (CD-Text) | On, Off | On | Writes album and track names for players that show them. |
 | Verify after burning | On, Off | On | Reads the whole disc back and compares it with your files (a few minutes). |
 | Test run first | On, Off | Off | Rehearses the burn with the laser off before the real one; a failed rehearsal leaves the disc blank. |
 | Eject when done | On, Off | On | Opens the tray at the end. |
+| Dark appearance | On, Off | As Windows is set | Dark colours. |
 
 `Platter.exe "path\to\album" --dry-run` rehearses everything with the laser off and writes nothing.
 

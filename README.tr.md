@@ -10,14 +10,14 @@ Platter, bir albüm klasörünü ses CD'sine yazmak için yapılmış küçük v
 
 <p align="center">
   <img src="docs/screenshots/tr-ready.png" alt="Albüm yüklenmiş ve sürücüde boş CD-R olan Platter" width="320">
-  <img src="docs/screenshots/tr-options.png" alt="Seçenekler paneli açık Platter" width="320">
+  <img src="docs/screenshots/tr-options.png" alt="Koyu görünümde, seçenekler paneli açık Platter" width="440">
 </p>
 
 ## Kullanım
 
 1. Müziği pencereye bırak: albüm klasörünün tamamını ya da herhangi bir yerden tek tek dosyaları. Her bırakma listeye eklenir.
-2. Listeyi düzenle: satırları sürükleyerek sırala (ya da Alt+Yukarı/Aşağı), × ya da Delete ile çıkar, şarkı adına çift tıklayarak (ya da F2) değiştir, **A-Z sırala** ile dosya adına göre diz.
-3. Üstteki disk adını ve sanatçıyı kontrol et; etiketlerden ya da klasör adından dolar ve diske CD-Text olarak yazılır. `Sanatçı - Şarkı.wav` gibi dosya adları sanatçı ve şarkı olarak ayrılır.
+2. Listeyi düzenle: bir satırı sürükle, diğerleri kayarak ona yer açar (ya da Alt+Yukarı/Aşağı), × ya da Delete ile çıkar, şarkı adına ya da sanatçıya çift tıklayarak (ya da F2) değiştir, Tab ile sonraki alana geç, **A-Z sırala** ile dosya adına göre diz.
+3. Üstteki disk adını ve disk sanatçısını kontrol et; etiketlerden ya da klasör adından dolar ve diske CD-Text olarak yazılır. Her şarkının kendi sanatçısı da var; böylece bir mix'te her şarkıya ayrı sanatçı yazılabilir. `Sanatçı - Şarkı.wav` gibi dosya adları sanatçı ve şarkı olarak ayrılır.
 4. Boş bir CD-R tak. Listenin altındaki çubuk, listenin diskin ne kadarını dolduracağını gösterir; sığmazsa kırmızı olur.
 5. **Yaz**'a bas ve onayla. Platter parçaları hazırlar, diski yazar, kontrol için geri okur ve tepsiyi açar.
 
@@ -25,17 +25,18 @@ Onay vermeden hiçbir şey yazılmaz; onay penceresi neyin nereye yazılacağın
 
 ## Seçenekler
 
-Sürücü listesinin üstündeki **Seçenekler**'e tıkla. Seçimlerin `%APPDATA%\Platter\settings.ini` dosyasında hatırlanır.
+Sürücü listesinin üstündeki **Seçenekler**'e tıkla; sağda bir sütun olarak açılır. Bir ayarın ne yaptığını görmek için üstüne ya da yanındaki ⓘ simgesine gel. Seçimlerin `%APPDATA%\Platter\settings.ini` dosyasında hatırlanır.
 
 | Seçenek | Değerler | Varsayılan | Ne yapar |
 |---|---|---|---|
-| Yazma hızı | Otomatik, 4x, 8x, 10x, 16x, 24x | 10x | Yavaş yazma eski çalarlar için daha iyidir. |
-| Parçalar arası | Yok, 2 saniye | Yok | "Yok", canlı albümlerde ve mix'lerde geçişleri kesintisiz tutar. |
-| Dil | Windows dili, English, Türkçe | Windows dili | Arayüz dili. |
+| Diske yazma hızı | Otomatik, 4x, 8x, 10x, 16x, 24x | 10x | Yavaş yazma eski çalarlar için daha iyidir. |
+| Parçalar arası geçiş süresi | 0 ile 5 saniye arası | 0 saniye | 0, canlı albümlerde ve mix'lerde geçişleri kesintisiz tutar. |
+| Uygulama dili | English, Türkçe | Türkçe Windows'ta Türkçe, diğerlerinde English | Platter'ın düğme ve mesaj dili. |
 | Şarkı isimleri (CD-Text) | Açık, Kapalı | Açık | Gösteren çalarlar için albüm ve şarkı adlarını yazar. |
 | Yazınca doğrula | Açık, Kapalı | Açık | Diskin tamamını geri okuyup dosyalarınla karşılaştırır (birkaç dakika). |
 | Önce deneme yazması | Açık, Kapalı | Kapalı | Gerçek yazmadan önce lazer kapalı bir prova yapar; prova başarısız olursa disk boş kalır. |
 | Bitince CD'yi çıkar | Açık, Kapalı | Açık | Sonunda tepsiyi açar. |
+| Koyu görünüm | Açık, Kapalı | Windows'un ayarına göre | Koyu renkler. |
 
 `Platter.exe "albüm\klasörü" --dry-run` her şeyi lazer kapalı prova eder ve hiçbir şey yazmaz.
 

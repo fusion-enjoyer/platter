@@ -31,5 +31,12 @@ All notable changes are listed here. The format follows [Keep a Changelog](https
 - More formats: MP3, M4A/AAC, ALAC, WMA and OGG/Opus through Windows Media Foundation; AIFF; WAV and FLAC at any common rate, bit depth and channel count. Everything is converted to 44.1 kHz/16-bit stereo (windowed-sinc resampling, TPDF dither; CD-quality files pass bit for bit). Tags of MP3/M4A/WMA come from Windows.
 - `tools/build.ps1` and `tests/run-tests.ps1` take `-OutDir` to build elsewhere while Platter is running.
 
+- Every track has its own editable artist; the disc artist field is now called "Disc artist".
+- The track list is drawn by Platter itself: dragged rows float and the others slide out of the way; dropped files open a gap where they will land; Tab moves between title and artist while editing.
+- Dark appearance, following the Windows setting at first; dark title bar on Windows 10 20H1 and later.
+- Options open in a column on the right; each setting has an ⓘ icon (and a tooltip on its name) explaining what it does.
+- Renamed options: "Disc write speed", "Pause between tracks" (0 to 5 seconds), "App language" (English or Türkçe; Türkçe by default on a Turkish Windows, English otherwise).
+- The space-left line is one sentence: "18 tracks, 81:29 minutes in total, 1:33 minutes over the limit" or "... 1:33 minutes of space left".
+
 ### Not yet
 - Linux.

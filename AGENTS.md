@@ -57,8 +57,10 @@ src/Windows/
   Program.cs      entry point (DPI aware)
   MainForm.cs     the window; disc checks run on a worker thread
   DropPanel.cs    the drop target shown while the list is empty
-  TrackList.cs    the editable track list (ListView): drag to reorder, drop files between rows, x or Delete to remove, F2/double-click to rename, Alt+Up/Down
-  CapacityBar.cs  the bar under the list: how full the disc will be
+  TrackList.cs    the editable track list, drawn by hand: animated drag to reorder, a gap opens for dropped files, title and artist editing (Tab moves on), x or Delete to remove, Alt+Up/Down
+  CapacityBar.cs  thin bar with an optional two-colour sentence: disc fullness under the list, and the burn progress bar
+  InfoIcon.cs     the small circled i next to each option; MainForm.Explain puts the description on it as a tooltip
+  Theme.cs        light and dark colour sets, Windows dark-mode detection, dark title bar
   DriveList.cs    optical drives via WMI (letter + model)
   Tools.cs        finds/runs helper tools (also via PLATTER_TOOLS env var), DiscCheck (scanbus + minfo)
   Burner.cs       prepare, optional laser-off test pass, burn, verify, eject; BuildArguments is the single place that defines the command line
@@ -78,6 +80,7 @@ assets/           logo (SVG source, PNG, ICO)
 ## Conventions
 
 - **Every user-visible string goes through `L.S("English", "Türkçe")`.** Add both languages in the same change. Keep sentences short, sentence case, no exclamation marks, no trailing period on labels.
+- Colours come from `Theme` (`T` in MainForm), never hard-coded, so both light and dark mode keep working. New option: add it to `Settings`, give it an `InfoIcon` explanation in `ApplyTexts`.
 - **When behaviour users can see changes, update `README.md` and `README.tr.md` together, plus `CHANGELOG.md`.** Keep the two READMEs in sync.
 - Parsing of external program output belongs in `Core` as a pure function with a test (see `CdrecordOutput` and its tests), not inline in the UI.
 - Long work (anything that runs a tool) must not block the UI thread; marshal results back with `BeginInvoke`.
