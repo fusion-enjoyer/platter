@@ -141,6 +141,13 @@ try {
         Check 'prepare: no problem' $problem $null
         Check 'prepare: 01.wav size (44-byte header + samples)' (Get-Item "$work\01.wav").Length (44 + 176400 * 4)
         Check 'prepare: 02.wav exists' (Test-Path "$work\02.wav") $true
+        # FLAC now goes through Windows' decoder; at 16 bits it must come out bit for bit
+        $srcBytes = [IO.File]::ReadAllBytes("$tmp\a.wav"); $outBytes = [IO.File]::ReadAllBytes("$work\01.wav")
+        $same = $srcBytes.Length -eq $outBytes.Length
+        for ($i = 44; $same -and $i -lt $srcBytes.Length; $i += 997) { if ($srcBytes[$i] -ne $outBytes[$i]) { $same = $false } }
+        Check 'prepare: FLAC decoded bit for bit (sampled every 997 bytes)' $same $true
+        Check 'prepare: FLAC went through Windows, not the flac tool' ($log.ToString() -match 'flac tool') $false
+        Check 'prepare: FLAC decoded bit for bit (full hash)' ([BitConverter]::ToString((New-Object Security.Cryptography.SHA256Managed).ComputeHash($outBytes, 44, $outBytes.Length - 44))) ([BitConverter]::ToString((New-Object Security.Cryptography.SHA256Managed).ComputeHash($srcBytes, 44, $srcBytes.Length - 44)))
         Check 'prepare: cue written' ([IO.File]::ReadAllText("$work\album.cue")) $expectedCue
         $head = [IO.File]::ReadAllBytes("$work\01.wav")[0..43]
         Check 'prepare: wav header' ([Text.Encoding]::ASCII.GetString($head, 0, 4) + [Text.Encoding]::ASCII.GetString($head, 8, 8)) 'RIFFWAVEfmt '

@@ -1,7 +1,6 @@
 using System;
 using System.Diagnostics;
 using System.IO;
-using System.IO.Compression;
 using System.Net;
 using System.Security.Cryptography;
 using System.Text;
@@ -9,14 +8,12 @@ using System.Text;
 namespace Platter.Windows
 {
     /// <summary>
-    /// Downloads the two helper programs into %LOCALAPPDATA%\Platter\tools from their official sources, checking
+    /// Downloads cdrecord into %LOCALAPPDATA%\Platter\tools from their official sources, checking
     /// each download against a pinned SHA-256 before using it. Same sources and checksums as tools\get-tools.ps1;
     /// keep the two in step.
     /// </summary>
     public static class ToolInstaller
     {
-        public const string FlacUrl = "https://github.com/xiph/flac/releases/download/1.5.0/flac-1.5.0-win.zip";
-        public const string FlacSha256 = "53f1500f0d6e7c61379d7fee50d4a9f7f504c650009506d9ba015530d76c0dde";
         public const string CdrtoolsUrl = "https://sourceforge.net/projects/infrarecorder/files/InfraRecorder/0.53/ir053_x64.msi/download";
         public const string CdrtoolsSha256 = "332704763605252ef9e88d2a8ce6d076719f0acb307db231069483ae5ca407ff";
 
@@ -28,10 +25,10 @@ namespace Platter.Windows
 
         public static bool Missing
         {
-            get { return Tools.Find("cdrecord.exe") == null || Tools.Find("flac.exe") == null; }
+            get { return Tools.Find("cdrecord.exe") == null; }
         }
 
-        /// <summary>Downloads and unpacks both tools. Returns null on success, otherwise a short English reason.</summary>
+        /// <summary>Downloads and unpacks cdrecord. Returns null on success, otherwise a short English reason.</summary>
         public static string Install(string target, Action<string> step)
         {
             string work = Path.Combine(Path.GetTempPath(), "platter-tools-" + Guid.NewGuid().ToString("N").Substring(0, 8));
@@ -39,25 +36,11 @@ namespace Platter.Windows
             Directory.CreateDirectory(target);
             try
             {
-                // FLAC: a zip with flac.exe, metaflac.exe and the libFLAC.dll they need
-                step("flac");
-                string zip = Path.Combine(work, "flac.zip");
-                string problem = Download(FlacUrl, zip, FlacSha256);
-                if (problem != null) return problem;
-                string flacDir = Path.Combine(work, "flac");
-                ZipFile.ExtractToDirectory(zip, flacDir);
-                foreach (string name in new string[] { "flac.exe", "metaflac.exe", "libFLAC.dll" })
-                {
-                    string found = FindFile(flacDir, name, "Win64");
-                    if (found == null) return name + " is missing from the FLAC download.";
-                    File.Copy(found, Path.Combine(target, name), true);
-                }
-                CopyIfFound(flacDir, "COPYING.Xiph", Path.Combine(target, "COPYING.flac.txt"));
-
-                // cdrecord: unpacked from the InfraRecorder installer without installing it (msiexec /a)
+                // cdrecord: unpacked from the InfraRecorder installer without installing it (msiexec /a).
+                // FLAC needs no tool any more: Windows decodes it.
                 step("cdrecord");
                 string msi = Path.Combine(work, "ir.msi");
-                problem = Download(CdrtoolsUrl, msi, CdrtoolsSha256);
+                string problem = Download(CdrtoolsUrl, msi, CdrtoolsSha256);
                 if (problem != null) return problem;
                 string irDir = Path.Combine(work, "ir");
                 ProcessStartInfo info = new ProcessStartInfo("msiexec.exe", "/a \"" + msi + "\" /qn TARGETDIR=\"" + irDir + "\"");

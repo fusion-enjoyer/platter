@@ -76,17 +76,28 @@ namespace Platter.Windows
         {
             if (!Start()) return false;
             IMFSourceReader reader = null;
-            IMFMediaType wanted = null, current = null;
+            IMFMediaType wanted = null, current = null, native = null;
             try
             {
                 if (MFCreateSourceReaderFromURL(path, IntPtr.Zero, out reader) < 0 || reader == null) return false;
                 reader.SetStreamSelection(AllStreams, false);
                 reader.SetStreamSelection(FirstAudioStream, true);
 
-                // ask for 32-bit float at the file's own rate and channel count; Core does the rest
+                // Lossless 16-bit sources (FLAC, ALAC) are asked for as 16-bit integers so they reach the disc
+                // bit for bit; everything else as 32-bit float at its own rate. Core does the rest.
+                int nativeBits = 0;
+                if (reader.GetNativeMediaType(FirstAudioStream, 0, out native) >= 0 && native != null)
+                    native.GetUINT32(ref MF_MT_AUDIO_BITS_PER_SAMPLE, out nativeBits);
+                bool integer16 = nativeBits == 16 && IsLossless(path);
+
                 if (MFCreateMediaType(out wanted) < 0) return false;
                 wanted.SetGUID(ref MF_MT_MAJOR_TYPE, ref MFMediaType_Audio);
-                wanted.SetGUID(ref MF_MT_SUBTYPE, ref MFAudioFormat_Float);
+                if (integer16)
+                {
+                    wanted.SetGUID(ref MF_MT_SUBTYPE, ref MFAudioFormat_PCM);
+                    wanted.SetUINT32(ref MF_MT_AUDIO_BITS_PER_SAMPLE, 16);
+                }
+                else wanted.SetGUID(ref MF_MT_SUBTYPE, ref MFAudioFormat_Float);
                 if (reader.SetCurrentMediaType(FirstAudioStream, IntPtr.Zero, wanted) < 0) return false;
                 if (reader.GetCurrentMediaType(FirstAudioStream, out current) < 0) return false;
 
@@ -94,10 +105,11 @@ namespace Platter.Windows
                 current.GetUINT32(ref MF_MT_AUDIO_SAMPLES_PER_SECOND, out rate);
                 current.GetUINT32(ref MF_MT_AUDIO_NUM_CHANNELS, out channels);
                 current.GetUINT32(ref MF_MT_AUDIO_BITS_PER_SAMPLE, out bits);
-                if (rate <= 0 || channels <= 0 || bits != 32) return false;
-                sink.Begin(rate, channels, false);
+                if (rate <= 0 || channels <= 0 || bits != (integer16 ? 16 : 32)) return false;
+                sink.Begin(rate, channels, integer16);
 
                 float[] samples = new float[0];
+                short[] ints = new short[0];
                 while (true)
                 {
                     int actual, flags;
@@ -115,9 +127,15 @@ namespace Platter.Windows
                                 int max, length;
                                 if (buffer.Lock(out data, out max, out length) >= 0)
                                 {
-                                    int count = length / 4;
+                                    int count = length / (integer16 ? 2 : 4);
                                     if (samples.Length < count) samples = new float[count];
-                                    Marshal.Copy(data, samples, 0, count);
+                                    if (integer16)
+                                    {
+                                        if (ints.Length < count) ints = new short[count];
+                                        Marshal.Copy(data, ints, 0, count);
+                                        for (int i = 0; i < count; i++) samples[i] = ints[i] / 32768f; // exact; CdConverter turns it back
+                                    }
+                                    else Marshal.Copy(data, samples, 0, count);
                                     buffer.Unlock();
                                     sink.Write(samples, count / channels);
                                 }
@@ -137,10 +155,18 @@ namespace Platter.Windows
             catch (InvalidCastException) { return false; }
             finally
             {
+                Release(native);
                 Release(current);
                 Release(wanted);
                 Release(reader);
             }
+        }
+
+        // FLAC is always lossless; .m4a may hold ALAC (lossless) or AAC, and MF reports AAC without a bit depth.
+        static bool IsLossless(string path)
+        {
+            string ext = System.IO.Path.GetExtension(path).ToLowerInvariant();
+            return ext == ".flac" || ext == ".m4a" || ext == ".wav" || ext == ".aiff" || ext == ".aif";
         }
 
         // ---------------- tags through the Windows property system ----------------
@@ -227,6 +253,7 @@ namespace Platter.Windows
         static Guid MF_MT_SUBTYPE = new Guid("f7e34c9a-42e8-4714-b74b-cb29d72c35e5");
         static Guid MFMediaType_Audio = new Guid("73647561-0000-0010-8000-00AA00389B71");
         static Guid MFAudioFormat_Float = new Guid("00000003-0000-0010-8000-00AA00389B71");
+        static Guid MFAudioFormat_PCM = new Guid("00000001-0000-0010-8000-00AA00389B71");
         static Guid MF_MT_AUDIO_NUM_CHANNELS = new Guid("37e48bf5-645e-4c5b-89de-ada9e29b696a");
         static Guid MF_MT_AUDIO_SAMPLES_PER_SECOND = new Guid("5faeeae7-0290-4c31-9e8a-c534f68d9dba");
         static Guid MF_MT_AUDIO_BITS_PER_SAMPLE = new Guid("f2deb57f-40fa-4764-aa33-ed4f2d1ff669");

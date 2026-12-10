@@ -350,10 +350,10 @@ namespace Platter.Windows
             clearButton.Text = L.S("Clear list", "Listeyi temizle");
             driveLabel.Text = L.S("Drive", "Sürücü");
             optionsLink.Text = L.S("Options", "Seçenekler") + (settings.OptionsOpen ? "  ◂" : "  ▸");
-            toolsLink.Text = L.S("Download (6 MB)", "İndir (6 MB)");
+            toolsLink.Text = L.S("Download (4 MB)", "İndir (4 MB)");
             tips.SetToolTip(toolsLink, L.S(
-                "Downloads flac (from xiph.org, via GitHub) and cdrecord (from the InfraRecorder installer on SourceForge). Each file is checked against a fixed SHA-256 checksum. Nothing is installed on Windows; the tools go to your AppData folder.",
-                "flac'ı (xiph.org, GitHub üzerinden) ve cdrecord'u (SourceForge'daki InfraRecorder paketinden) indirir. Her dosya sabit bir SHA-256 özetiyle kontrol edilir. Windows'a kurulum yapılmaz; araçlar AppData klasörüne konur."));
+                "Downloads cdrecord, the program that writes the disc, from the InfraRecorder package on SourceForge. The file is checked against a fixed SHA-256 checksum. Nothing is installed on Windows; the tool goes to your AppData folder.",
+                "Diski yazan program olan cdrecord'u SourceForge'daki InfraRecorder paketinden indirir. Dosya sabit bir SHA-256 özetiyle kontrol edilir. Windows'a kurulum yapılmaz; araç AppData klasörüne konur."));
             if (!busy) burn.Text = L.S("Burn", "Yaz");
 
             optionsTitle.Text = L.S("Options", "Seçenekler");
@@ -593,7 +593,7 @@ namespace Platter.Windows
 
             if (ToolInstaller.Missing)
             {
-                SetStatus(L.S("Download the CD tools once to burn.", "Yazabilmek için CD araçlarını bir kez indir."), T.Text);
+                SetStatus(L.S("Download the CD writing tool once to burn.", "Yazabilmek için CD yazma aracını bir kez indir."), T.Text);
                 return;
             }
 
@@ -681,7 +681,7 @@ namespace Platter.Windows
             discLabel.ForeColor = T.Danger;
             if (ToolInstaller.Missing)
             {
-                discLabel.Text = installing ? "" : L.S("The CD tools are needed.", "CD araçları gerekiyor.");
+                discLabel.Text = installing ? "" : L.S("The CD writing tool is needed.", "CD yazma aracı gerekiyor.");
                 return;
             }
             switch (disc.Kind)
@@ -702,7 +702,7 @@ namespace Platter.Windows
                     break;
                 case DiscKind.Error:
                     if (disc.Detail == "tools")
-                        discLabel.Text = L.S("CD tools missing. Run tools\\get-tools.ps1.", "CD araçları yok. tools\\get-tools.ps1 çalıştır.");
+                        discLabel.Text = L.S("The CD writing tool is missing. Use Download next to the drive.", "CD yazma aracı yok. Sürücünün yanındaki İndir'i kullan.");
                     else if (disc.Detail == "match")
                         discLabel.Text = L.S("Couldn't identify the drive.", "Sürücü tanınamadı.");
                     else if (disc.Detail == "timeout")
@@ -725,7 +725,7 @@ namespace Platter.Windows
             installing = true;
             toolsLink.Visible = false;
             discLabel.Text = "";
-            SetStatus(L.S("Downloading the CD tools…", "CD araçları indiriliyor…"), T.Text);
+            SetStatus(L.S("Downloading the CD writing tool…", "CD yazma aracı indiriliyor…"), T.Text);
             ThreadPool.QueueUserWorkItem(delegate
             {
                 string problem = ToolInstaller.Install(ToolInstaller.Folder, delegate(string step)
@@ -734,8 +734,7 @@ namespace Platter.Windows
                     {
                         BeginInvoke((MethodInvoker)delegate
                         {
-                            if (step == "flac") SetStatus(L.S("Downloading the CD tools… 1 / 2 (flac)", "CD araçları indiriliyor… 1 / 2 (flac)"), T.Text);
-                            else if (step == "cdrecord") SetStatus(L.S("Downloading the CD tools… 2 / 2 (cdrecord)", "CD araçları indiriliyor… 2 / 2 (cdrecord)"), T.Text);
+                            if (step == "cdrecord") SetStatus(L.S("Downloading the CD writing tool…", "CD yazma aracı indiriliyor…"), T.Text);
                         });
                     }
                     catch (InvalidOperationException) { }
@@ -747,14 +746,14 @@ namespace Platter.Windows
                         installing = false;
                         if (problem == null)
                         {
-                            SetStatus(L.S("The CD tools are ready.", "CD araçları hazır."), T.Success);
+                            SetStatus(L.S("The CD writing tool is ready.", "CD yazma aracı hazır."), T.Success);
                             RefreshDisc();
                         }
                         else
                         {
                             ShowDisc();
-                            SetStatus(L.S("Couldn't download the CD tools. Check your internet connection and try again.",
-                                          "CD araçları indirilemedi. İnternet bağlantını kontrol edip tekrar dene."), T.Danger);
+                            SetStatus(L.S("Couldn't download the CD writing tool. Check your internet connection and try again.",
+                                          "CD yazma aracı indirilemedi. İnternet bağlantını kontrol edip tekrar dene."), T.Danger);
                             MessageBox.Show(this, status.Text + "\n\n" + problem, "Platter", MessageBoxButtons.OK, MessageBoxIcon.Error);
                         }
                     });
@@ -766,7 +765,7 @@ namespace Platter.Windows
         void OnBurn()
         {
             if (busy || checking || installing) return;
-            if (ToolInstaller.Missing) { SetStatus(L.S("Download the CD tools first.", "Önce CD araçlarını indir."), T.Danger); return; }
+            if (ToolInstaller.Missing) { SetStatus(L.S("Download the CD writing tool first.", "Önce CD yazma aracını indir."), T.Danger); return; }
             note.Text = "";
             if (album.Tracks.Count == 0) { SetStatus(L.S("Add some music first.", "Önce müzik ekle."), T.Text); return; }
             if (!album.Ready || Problems(album).Length > 0) { UpdateStatus(); return; }
@@ -864,7 +863,7 @@ namespace Platter.Windows
             string text;
             switch (result.Problem)
             {
-                case "tools": text = L.S("CD tools missing. Run tools\\get-tools.ps1.", "CD araçları yok. tools\\get-tools.ps1 çalıştır."); break;
+                case "tools": text = L.S("The CD writing tool is missing. Use Download next to the drive.", "CD yazma aracı yok. Sürücünün yanındaki İndir'i kullan."); break;
                 case "match": text = L.S("Couldn't identify the drive.", "Sürücü tanınamadı."); break;
                 case "decode": text = L.S("Couldn't prepare the tracks.", "Parçalar hazırlanamadı."); break;
                 case "test":

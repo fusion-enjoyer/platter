@@ -80,7 +80,6 @@ namespace Platter.Windows
         /// </summary>
         public static string Prepare(Album album, string folder, BurnOptions options, Action<BurnProgress> report, StringBuilder log)
         {
-            string flac = null;
             for (int i = 0; i < album.Tracks.Count; i++)
             {
                 TrackInfo track = album.Tracks[i];
@@ -95,26 +94,11 @@ namespace Platter.Windows
 
                 try
                 {
-                    if (track.Container == "flac" || track.Container == "wav" || track.Container == "aiff")
-                    {
-                        if (track.Container == "flac" && flac == null) flac = Tools.Find("flac.exe");
-                        if (track.Container == "flac" && flac == null) return "tools";
-                    }
-
-                    if (track.CdFormat && track.Container == "flac")
-                    {
-                        // already CD audio: let flac write the WAV directly
-                        if (!FlacToWav(flac, track.Path, wav, log) || new FileInfo(wav).Length < track.Samples * 4)
-                        {
-                            log.AppendLine("Could not decode " + track.FileName);
-                            return "decode";
-                        }
-                    }
-                    else if (track.CdFormat && track.Container == "wav")
+                    if (track.CdFormat && track.Container == "wav")
                     {
                         WavFile.WriteCanonical(track.Path, track.DataOffset, track.Samples, wav);
                     }
-                    else if (!Convert(track, wav, folder, flac, log))
+                    else if (!Convert(track, wav, folder, log))
                     {
                         log.AppendLine("Could not convert " + track.FileName);
                         return "decode";
@@ -143,45 +127,61 @@ namespace Platter.Windows
             return File.Exists(wav);
         }
 
-        /// <summary>Converts any supported track (other rates, bit depths, channel counts, compressed formats) to a CD WAV.</summary>
-        static bool Convert(TrackInfo track, string wav, string folder, string flac, StringBuilder log)
+        /// <summary>
+        /// Converts any supported track (FLAC, other rates, bit depths, channel counts, compressed formats) to a CD WAV.
+        /// FLAC goes through the platform decoder (Media Foundation on Windows, bit for bit at 16 bits); the flac tool is
+        /// only a fallback for development machines that have it.
+        /// </summary>
+        static bool Convert(TrackInfo track, string wav, string folder, StringBuilder log)
         {
-            string temp = null;
+            if (track.Container == "flac" && Codecs.Decode != null)
+            {
+                if (Decode(wav, log, delegate(CdConverter c) { return Codecs.Decode(track.Path, c); })) return true;
+                log.AppendLine("Windows couldn't decode " + track.FileName + "; trying the flac tool.");
+            }
+            if (track.Container == "flac")
+            {
+                string flac = Tools.Find("flac.exe");
+                if (flac == null) return false;
+                string temp = Path.Combine(folder, "source.wav");
+                try
+                {
+                    if (!FlacToWav(flac, track.Path, temp, log)) return false;
+                    TrackInfo decoded = new TrackInfo();
+                    decoded.Path = temp;
+                    if (!AudioHeader.Read(decoded)) return false;
+                    return Decode(wav, log, delegate(CdConverter c) { PcmFile.Read(decoded, c); return true; });
+                }
+                finally
+                {
+                    try { File.Delete(temp); } catch (IOException) { }
+                }
+            }
+            return Decode(wav, log, delegate(CdConverter c)
+            {
+                if (track.Container == "wav" || track.Container == "aiff") { PcmFile.Read(track, c); return true; }
+                if (track.Container == "external" && Codecs.Decode != null) return Codecs.Decode(track.Path, c);
+                return false;
+            });
+        }
+
+        // Runs one decoder into a fresh converter; a failed attempt leaves nothing half-written behind.
+        static bool Decode(string wav, StringBuilder log, Func<CdConverter, bool> feed)
+        {
             try
             {
+                bool ok;
                 using (CdConverter converter = new CdConverter(wav))
                 {
-                    if (track.Container == "flac")
-                    {
-                        // flac decodes to a WAV at the original format, which is then converted
-                        temp = Path.Combine(folder, "source.wav");
-                        if (!FlacToWav(flac, track.Path, temp, log)) return false;
-                        TrackInfo decoded = new TrackInfo();
-                        decoded.Path = temp;
-                        if (!AudioHeader.Read(decoded)) return false;
-                        PcmFile.Read(decoded, converter);
-                    }
-                    else if (track.Container == "wav" || track.Container == "aiff")
-                    {
-                        PcmFile.Read(track, converter);
-                    }
-                    else if (track.Container == "external" && Codecs.Decode != null)
-                    {
-                        if (!Codecs.Decode(track.Path, converter)) return false;
-                    }
-                    else return false;
-
-                    return converter.Finish() > 0;
+                    ok = feed(converter) && converter.Finish() > 0;
                 }
+                if (!ok) try { File.Delete(wav); } catch (IOException) { }
+                return ok;
             }
             catch (ArgumentException ex)
             {
                 log.AppendLine(ex.Message);
                 return false;
-            }
-            finally
-            {
-                if (temp != null) try { File.Delete(temp); } catch (IOException) { }
             }
         }
 
