@@ -12,7 +12,7 @@ A tiny desktop tool that burns a folder of FLAC/WAV files to a standard audio CD
 |---|---|---|
 | 1 | Window, folder drop, track checks, drive list | done |
 | 2 | Tags (title/artist), CD-Text cleaning, blank-disc check | done |
-| 3 | Burning: decode, cue sheet with CD-Text, confirmation, progress, eject | code done and tested without a disc; first real burn pending |
+| 3 | Burning: decode, cue sheet with CD-Text, confirmation, progress, eject | done: first real burn (17 tracks, 78 min, CD-Text) read back identical to the source |
 | 4 | Options (speed, CD-Text on/off, verify, test run, gap, eject, language), polish, screenshots | planned |
 | 5 | Linux front end over the same Core | later |
 | - | Track order inside Platter: see the list, drag to reorder, leave tracks out (requested by the maintainer) | wanted |
