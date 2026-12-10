@@ -19,8 +19,6 @@ namespace Platter.Windows
         readonly DropPanel drop = new DropPanel();
         readonly Label nameLabel = new Label();
         readonly TextBox nameBox = new TextBox();
-        readonly Label artistLabel = new Label();
-        readonly TextBox artistBox = new TextBox();
         readonly TrackList list = new TrackList();
         readonly Button addButton = new Button();
         readonly Button sortButton = new Button();
@@ -32,6 +30,7 @@ namespace Platter.Windows
         readonly LinkLabel optionsLink = new LinkLabel();
         readonly ComboBox drives = new ComboBox();
         readonly Label discLabel = new Label();
+        readonly LinkLabel toolsLink = new LinkLabel();
         readonly Label status = new Label();
         readonly Button burn = new Button();
         readonly Label note = new Label();
@@ -63,6 +62,7 @@ namespace Platter.Windows
         bool recheck;
         bool busy;
         bool loading;
+        bool installing;
 
         Theme T
         {
@@ -100,8 +100,8 @@ namespace Platter.Windows
             BuildOptions();
 
             Controls.AddRange(new Control[] {
-                drop, nameLabel, nameBox, artistLabel, artistBox, list, addButton, sortButton, clearButton, capBar,
-                driveLabel, optionsLink, drives, discLabel, status, bar, burn, note, options });
+                drop, nameLabel, nameBox, list, addButton, sortButton, clearButton, capBar,
+                driveLabel, optionsLink, drives, discLabel, toolsLink, status, bar, burn, note, options });
 
             FormClosing += delegate(object s, FormClosingEventArgs e)
             {
@@ -149,13 +149,9 @@ namespace Platter.Windows
             nameLabel.SetBounds(24, 19, 100, 20);
             nameBox.SetBounds(126, 16, 250, 24);
             nameBox.MaxLength = CdText.MaxLength;
-            artistLabel.SetBounds(24, 49, 100, 20);
-            artistBox.SetBounds(126, 46, 250, 24);
-            artistBox.MaxLength = CdText.MaxLength;
             nameBox.TextChanged += delegate { if (!loading) album.Title = nameBox.Text; };
-            artistBox.TextChanged += delegate { if (!loading) album.Artist = artistBox.Text; };
 
-            list.SetBounds(24, 78, 352, 176);
+            list.SetBounds(24, 48, 352, 206);
             list.Changed += delegate { ShowList(); };
             list.FilesDropped += delegate(string[] paths, int before) { AddPaths(paths, before); };
 
@@ -184,6 +180,10 @@ namespace Platter.Windows
             drives.SelectedIndexChanged += delegate { RefreshDisc(); };
 
             discLabel.SetBounds(24, 386, 352, 20);
+            toolsLink.SetBounds(236, 386, 140, 20);
+            toolsLink.TextAlign = ContentAlignment.TopRight;
+            toolsLink.Visible = false;
+            toolsLink.LinkClicked += delegate { InstallTools(); };
             status.SetBounds(24, 408, 352, 34);
 
             bar.SetBounds(24, 444, 352, 6);
@@ -283,12 +283,12 @@ namespace Platter.Windows
             BackColor = t.Back;
             ForeColor = t.Text;
             options.BackColor = t.Back;
-            foreach (Label l in new Label[] { nameLabel, artistLabel, driveLabel })
+            foreach (Label l in new Label[] { nameLabel, driveLabel })
                 l.ForeColor = t.Muted;
             foreach (Label l in new Label[] { optionsTitle, speedLabel, gapLabel, languageLabel })
                 l.ForeColor = t.Text;
             note.ForeColor = t.Faint;
-            foreach (TextBox box in new TextBox[] { nameBox, artistBox })
+            foreach (TextBox box in new TextBox[] { nameBox })
             {
                 box.BorderStyle = BorderStyle.FixedSingle;
                 box.BackColor = t.Surface;
@@ -321,6 +321,9 @@ namespace Platter.Windows
             }
             optionsLink.LinkColor = t.Muted;
             optionsLink.ActiveLinkColor = t.Text;
+            toolsLink.LinkColor = t.Accent;
+            toolsLink.ActiveLinkColor = t.Text;
+            toolsLink.BackColor = t.Back;
             burn.BackColor = t.Primary;
             burn.ForeColor = t.PrimaryText;
             burn.FlatAppearance.MouseOverBackColor = t.Dark ? Color.White : Color.FromArgb(60, 61, 66);
@@ -341,13 +344,16 @@ namespace Platter.Windows
         {
             Text = dryRun ? L.S("Platter (test run)", "Platter (deneme)") : "Platter";
             nameLabel.Text = L.S("Disc name", "Disk adı");
-            artistLabel.Text = L.S("Disc artist", "Disk sanatçısı");
             list.SetHeaders(L.S("Track", "Şarkı"), L.S("Artist", "Sanatçı"), L.S("Time", "Süre"));
             addButton.Text = L.S("+ Add files", "+ Dosya ekle");
             sortButton.Text = L.S("Sort A-Z", "A-Z sırala");
             clearButton.Text = L.S("Clear list", "Listeyi temizle");
             driveLabel.Text = L.S("Drive", "Sürücü");
             optionsLink.Text = L.S("Options", "Seçenekler") + (settings.OptionsOpen ? "  ◂" : "  ▸");
+            toolsLink.Text = L.S("Download (6 MB)", "İndir (6 MB)");
+            tips.SetToolTip(toolsLink, L.S(
+                "Downloads flac (from xiph.org, via GitHub) and cdrecord (from the InfraRecorder installer on SourceForge). Each file is checked against a fixed SHA-256 checksum. Nothing is installed on Windows; the tools go to your AppData folder.",
+                "flac'ı (xiph.org, GitHub üzerinden) ve cdrecord'u (SourceForge'daki InfraRecorder paketinden) indirir. Her dosya sabit bir SHA-256 özetiyle kontrol edilir. Windows'a kurulum yapılmaz; araçlar AppData klasörüne konur."));
             if (!busy) burn.Text = L.S("Burn", "Yaz");
 
             optionsTitle.Text = L.S("Options", "Seçenekler");
@@ -503,13 +509,12 @@ namespace Platter.Windows
             if (album.Tracks.Count == 0) album.Clear();
             bool has = album.Tracks.Count > 0;
             drop.Visible = !has;
-            foreach (Control c in new Control[] { nameLabel, nameBox, artistLabel, artistBox, list, addButton, sortButton, clearButton, capBar })
+            foreach (Control c in new Control[] { nameLabel, nameBox, list, addButton, sortButton, clearButton, capBar })
                 c.Visible = has;
 
             list.Display(album);
             loading = true;
             if (!album.TitleChosen || nameBox.Text != album.Title) nameBox.Text = album.Title;
-            if (!album.ArtistChosen || artistBox.Text != album.Artist) artistBox.Text = album.Artist;
             loading = false;
             UpdateCapacity();
             UpdateStatus();
@@ -586,6 +591,12 @@ namespace Platter.Windows
             string problems = Problems(album);
             if (problems.Length > 0) { SetStatus(problems, T.Danger); return; }
 
+            if (ToolInstaller.Missing)
+            {
+                SetStatus(L.S("Download the CD tools once to burn.", "Yazabilmek için CD araçlarını bir kez indir."), T.Text);
+                return;
+            }
+
             long left = DiscSectors() - NeededSectors();
             if (left < 0)
                 SetStatus(L.S("Remove a track or two so the list fits on the disc.", "Liste diske sığsın diye bir iki parça çıkar."), T.Danger);
@@ -627,7 +638,8 @@ namespace Platter.Windows
         // Looks at the disc on a worker thread; cdrecord can take several seconds.
         void RefreshDisc()
         {
-            if (busy) return; // never poke the drive while it is writing
+            if (busy || installing) return; // never poke the drive while it is writing
+            if (ToolInstaller.Missing) { disc = new DiscStatus(); ShowDisc(); UpdateCapacity(); UpdateStatus(); return; }
             if (checking) { recheck = true; return; }
             DriveItem drive = drives.SelectedItem as DriveItem;
             if (drive == null)
@@ -665,7 +677,13 @@ namespace Platter.Windows
 
         void ShowDisc()
         {
+            toolsLink.Visible = ToolInstaller.Missing && !installing;
             discLabel.ForeColor = T.Danger;
+            if (ToolInstaller.Missing)
+            {
+                discLabel.Text = installing ? "" : L.S("The CD tools are needed.", "CD araçları gerekiyor.");
+                return;
+            }
             switch (disc.Kind)
             {
                 case DiscKind.Blank:
@@ -700,9 +718,55 @@ namespace Platter.Windows
 
         // ---------- burning ----------
 
+        // Downloads flac and cdrecord into AppData on a worker thread, with progress in the status line.
+        void InstallTools()
+        {
+            if (busy || installing) return;
+            installing = true;
+            toolsLink.Visible = false;
+            discLabel.Text = "";
+            SetStatus(L.S("Downloading the CD tools…", "CD araçları indiriliyor…"), T.Text);
+            ThreadPool.QueueUserWorkItem(delegate
+            {
+                string problem = ToolInstaller.Install(ToolInstaller.Folder, delegate(string step)
+                {
+                    try
+                    {
+                        BeginInvoke((MethodInvoker)delegate
+                        {
+                            if (step == "flac") SetStatus(L.S("Downloading the CD tools… 1 / 2 (flac)", "CD araçları indiriliyor… 1 / 2 (flac)"), T.Text);
+                            else if (step == "cdrecord") SetStatus(L.S("Downloading the CD tools… 2 / 2 (cdrecord)", "CD araçları indiriliyor… 2 / 2 (cdrecord)"), T.Text);
+                        });
+                    }
+                    catch (InvalidOperationException) { }
+                });
+                try
+                {
+                    BeginInvoke((MethodInvoker)delegate
+                    {
+                        installing = false;
+                        if (problem == null)
+                        {
+                            SetStatus(L.S("The CD tools are ready.", "CD araçları hazır."), T.Success);
+                            RefreshDisc();
+                        }
+                        else
+                        {
+                            ShowDisc();
+                            SetStatus(L.S("Couldn't download the CD tools. Check your internet connection and try again.",
+                                          "CD araçları indirilemedi. İnternet bağlantını kontrol edip tekrar dene."), T.Danger);
+                            MessageBox.Show(this, status.Text + "\n\n" + problem, "Platter", MessageBoxButtons.OK, MessageBoxIcon.Error);
+                        }
+                    });
+                }
+                catch (InvalidOperationException) { }
+            });
+        }
+
         void OnBurn()
         {
-            if (busy || checking) return;
+            if (busy || checking || installing) return;
+            if (ToolInstaller.Missing) { SetStatus(L.S("Download the CD tools first.", "Önce CD araçlarını indir."), T.Danger); return; }
             note.Text = "";
             if (album.Tracks.Count == 0) { SetStatus(L.S("Add some music first.", "Önce müzik ekle."), T.Text); return; }
             if (!album.Ready || Problems(album).Length > 0) { UpdateStatus(); return; }
@@ -827,7 +891,7 @@ namespace Platter.Windows
         void SetBusy(bool on, string text, double fraction)
         {
             busy = on;
-            foreach (Control c in new Control[] { drop, nameBox, artistBox, list, addButton, sortButton, clearButton, options })
+            foreach (Control c in new Control[] { drop, nameBox, list, addButton, sortButton, clearButton, options })
                 c.Enabled = !on;
             drives.Enabled = !on && drives.Items.Count > 0 && drives.Items[0] is DriveItem;
             burn.Cursor = on ? Cursors.Default : Cursors.Hand; // stays enabled so it keeps readable; OnBurn ignores clicks while busy

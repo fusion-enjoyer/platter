@@ -13,7 +13,7 @@ $sources = Get-ChildItem (Join-Path $root 'src') -Recurse -Filter *.cs | ForEach
 & $csc /nologo /target:winexe /optimize+ `
     /out:"$out\Platter.exe" `
     /win32icon:"$root\assets\platter.ico" `
-    /reference:System.dll /reference:System.Drawing.dll /reference:System.Windows.Forms.dll /reference:System.Management.dll `
+    /reference:System.dll /reference:System.Drawing.dll /reference:System.Windows.Forms.dll /reference:System.Management.dll /reference:System.IO.Compression.dll /reference:System.IO.Compression.FileSystem.dll `
     $sources
 if ($LASTEXITCODE -ne 0) { throw 'Build failed.' }
 "Built $out\Platter.exe ($([math]::Round((Get-Item "$out\Platter.exe").Length / 1KB)) KB)"

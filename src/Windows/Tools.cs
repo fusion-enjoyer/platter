@@ -22,6 +22,7 @@ namespace Platter.Windows
             if (!string.IsNullOrEmpty(custom)) candidates.Add(Path.Combine(custom, exeName));
             candidates.Add(Path.Combine(app, Path.Combine("tools", Path.Combine("bin", exeName))));
             candidates.Add(Path.GetFullPath(Path.Combine(app, Path.Combine("..", Path.Combine("tools", Path.Combine("bin", exeName))))));
+            candidates.Add(Path.Combine(ToolInstaller.Folder, exeName)); // downloaded by Platter itself
             if (exeName == "cdrecord.exe")
             {
                 string pf = Environment.GetFolderPath(Environment.SpecialFolder.ProgramFiles);
