@@ -8,6 +8,13 @@ All notable changes are listed here. The format follows [Keep a Changelog](https
 - Options open from a gear button next to Burn; they use Platter's own segmented buttons and switches; "Appearance: Light | Dark" replaces the dark-mode checkbox.
 - One status card under the drive replaces the separate disc line, message line, progress bar and note; it is coloured by state and shows the progress while burning. The window is a little shorter.
 - The drive selector is drawn by Platter too, so both themes look consistent.
+- The disc name box, the list, the list buttons and Burn have rounded corners like the rest.
+
+### Added
+- Click the Track, Artist or Time header to sort the list by that column; click again to reverse. Text sorts in the order of the current language.
+
+### Fixed
+- Scrolling the list no longer draws track titles over the column headers.
 
 ## [0.1.0] - 2026-12-10
 

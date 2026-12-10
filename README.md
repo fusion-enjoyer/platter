@@ -22,7 +22,7 @@ Platter isn't code-signed, so Windows may say it is from an unknown publisher: c
 ## Using it
 
 1. Drop music on the window: a whole album folder, or single files from anywhere. Every drop adds to the list.
-2. Arrange the list: drag a row and the others slide out of its way (or use Alt+Up/Down), click × or press Delete to remove, double-click a title or an artist (or F2) to edit it and Tab to jump to the next field, **Sort A-Z** to order by file name.
+2. Arrange the list: drag a row and the others slide out of its way (or use Alt+Up/Down), click × or press Delete to remove, double-click a title or an artist (or F2) to edit it and Tab to jump to the next field, **Sort A-Z** to order by file name, or click the Track, Artist or Time header to sort by that column (click again to reverse).
 3. Check the disc name at the top; it is filled in from the tags or the folder name and written to the disc as CD-Text. Every track has its own artist, so a mix can name each one; the disc-wide artist is worked out for you (the shared artist, or "Various Artists"). File names like `Artist - Title.wav` are split into artist and title.
 4. Insert a blank CD-R. The bar under the list shows how much of the disc the list will fill and turns red if it doesn't fit.
 5. Press **Burn** and confirm. Platter prepares the tracks, burns the disc, reads it back to check it, and opens the tray.

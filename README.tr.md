@@ -22,7 +22,7 @@ Platter dijital olarak imzalı değil, bu yüzden Windows "bilinmeyen yayıncı"
 ## Kullanım
 
 1. Müziği pencereye bırak: albüm klasörünün tamamını ya da herhangi bir yerden tek tek dosyaları. Her bırakma listeye eklenir.
-2. Listeyi düzenle: bir satırı sürükle, diğerleri kayarak ona yer açar (ya da Alt+Yukarı/Aşağı), × ya da Delete ile çıkar, şarkı adına ya da sanatçıya çift tıklayarak (ya da F2) değiştir, Tab ile sonraki alana geç, **A-Z sırala** ile dosya adına göre diz.
+2. Listeyi düzenle: bir satırı sürükle, diğerleri kayarak ona yer açar (ya da Alt+Yukarı/Aşağı), × ya da Delete ile çıkar, şarkı adına ya da sanatçıya çift tıklayarak (ya da F2) değiştir, Tab ile sonraki alana geç, **A-Z sırala** ile dosya adına göre diz ya da Şarkı, Sanatçı veya Süre başlığına tıklayarak o sütuna göre sırala (tekrar tıklayınca tersine döner).
 3. Üstteki disk adını kontrol et; etiketlerden ya da klasör adından dolar ve diske CD-Text olarak yazılır. Her şarkının kendi sanatçısı var, böylece bir mix'te her şarkıya ayrı sanatçı yazılabilir; diskin genel sanatçısı otomatik belirlenir (ortak sanatçı ya da "Various Artists"). `Sanatçı - Şarkı.wav` gibi dosya adları sanatçı ve şarkı olarak ayrılır.
 4. Boş bir CD-R tak. Listenin altındaki çubuk, listenin diskin ne kadarını dolduracağını gösterir; sığmazsa kırmızı olur.
 5. **Yaz**'a bas ve onayla. Platter parçaları hazırlar, diski yazar, kontrol için geri okur ve tepsiyi açar.
