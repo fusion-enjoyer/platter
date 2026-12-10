@@ -9,15 +9,19 @@ namespace Platter.Windows
     public class Settings
     {
         public static readonly int[] Speeds = { 0, 4, 8, 10, 16, 24 };
+        public const int MaxGap = 5;
 
         public int Speed = 10;
         public bool CdText = true;
         public bool Verify = true;
         public bool TestFirst;
+        /// <summary>Seconds of silence between tracks, 0 to <see cref="MaxGap"/>.</summary>
         public int GapSeconds;
         public bool Eject = true;
-        /// <summary>"auto", "en" or "tr".</summary>
-        public string Language = "auto";
+        /// <summary>"en" or "tr". Starts as Turkish on a Turkish Windows, English everywhere else.</summary>
+        public string Language = L.SystemTurkish ? "tr" : "en";
+        /// <summary>Dark colours. Starts the way Windows is set for apps.</summary>
+        public bool Dark = Theme.WindowsPrefersDark();
         public bool OptionsOpen;
 
         static string FilePath
@@ -43,13 +47,14 @@ namespace Platter.Windows
                 }
                 int n;
                 if (v.ContainsKey("speed") && int.TryParse(v["speed"], out n) && Array.IndexOf(Speeds, n) >= 0) s.Speed = n;
-                if (v.ContainsKey("gap") && int.TryParse(v["gap"], out n) && (n == 0 || n == 2)) s.GapSeconds = n;
+                if (v.ContainsKey("gap") && int.TryParse(v["gap"], out n) && n >= 0 && n <= MaxGap) s.GapSeconds = n;
                 s.CdText = Flag(v, "cdtext", s.CdText);
                 s.Verify = Flag(v, "verify", s.Verify);
                 s.TestFirst = Flag(v, "testfirst", s.TestFirst);
                 s.Eject = Flag(v, "eject", s.Eject);
                 s.OptionsOpen = Flag(v, "options", s.OptionsOpen);
-                if (v.ContainsKey("language") && (v["language"] == "en" || v["language"] == "tr" || v["language"] == "auto")) s.Language = v["language"];
+                if (v.ContainsKey("language") && (v["language"] == "en" || v["language"] == "tr")) s.Language = v["language"];
+                if (v.ContainsKey("theme") && (v["theme"] == "dark" || v["theme"] == "light")) s.Dark = v["theme"] == "dark";
             }
             catch (IOException) { }
             catch (UnauthorizedAccessException) { }
@@ -69,6 +74,7 @@ namespace Platter.Windows
                 text.AppendLine("gap=" + GapSeconds);
                 text.AppendLine("eject=" + (Eject ? 1 : 0));
                 text.AppendLine("language=" + Language);
+                text.AppendLine("theme=" + (Dark ? "dark" : "light"));
                 text.AppendLine("options=" + (OptionsOpen ? 1 : 0));
                 File.WriteAllText(FilePath, text.ToString(), Encoding.UTF8);
             }

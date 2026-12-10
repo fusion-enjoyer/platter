@@ -1,289 +1,634 @@
 using System;
+using System.Collections.Generic;
 using System.Drawing;
+using System.Drawing.Drawing2D;
 using System.Windows.Forms;
 using Platter.Core;
 
 namespace Platter.Windows
 {
     /// <summary>
-    /// The editable track list: drag rows to reorder, drop files between rows, click × or press Delete to remove,
-    /// double-click or F2 to rename, Alt+Up/Down to move.
+    /// The editable track list, drawn by hand so it can animate. Drag a row and the others slide out of its way;
+    /// drop files and a gap opens where they will land. Double-click a title or artist (or F2) to edit it,
+    /// Tab moves to the next field, × or Delete removes a track, Alt+Up/Down moves the selected one.
     /// </summary>
-    public class TrackList : ListView
+    public class TrackList : Control
     {
-        const string RowFormat = "PlatterTrackRow";
-        const int TitleColumn = 1;
-        const int RemoveColumn = 3;
+        enum Column { None, Number, Title, Artist, Time, Remove }
 
-        readonly Panel marker = new Panel();
+        readonly Timer animation = new Timer();
         readonly TextBox editor = new TextBox();
-        int editing = -1;
-        Album album;
+        readonly ToolTip tip = new ToolTip();
+        readonly Dictionary<TrackInfo, float> drawnY = new Dictionary<TrackInfo, float>();
 
-        /// <summary>Raised after the user changed the list (order, removal, title).</summary>
+        Album album;
+        Theme theme = Theme.Light;
+        string titleHeader = "Title", artistHeader = "Artist", timeHeader = "Time";
+        int rowHeight = 26, headerHeight = 26;
+        float scroll;
+        int selected = -1, hover = -1;
+        bool hoverRemove;
+
+        // dragging a row
+        bool pressed;
+        Point pressPoint;
+        int pressIndex = -1;
+        int dragIndex = -1;
+        int dragMouseY, grabOffset;
+        int dropSlot = -1;
+        // files dragged in from outside
+        int gapSlot = -1;
+        // scrollbar
+        bool draggingThumb;
+        int thumbGrab;
+
+        // editing
+        int editRow = -1;
+        Column editColumn = Column.None;
+
         public event EventHandler Changed;
-        /// <summary>Raised when files or folders are dropped on the list, with the row they should go before.</summary>
         public event Action<string[], int> FilesDropped;
 
         public TrackList()
         {
-            View = View.Details;
-            FullRowSelect = true;
-            MultiSelect = false;
-            HideSelection = false;
-            HeaderStyle = ColumnHeaderStyle.Nonclickable;
-            ShowItemToolTips = true;
+            SetStyle(ControlStyles.AllPaintingInWmPaint | ControlStyles.OptimizedDoubleBuffer | ControlStyles.UserPaint |
+                     ControlStyles.ResizeRedraw | ControlStyles.Selectable, true);
+            TabStop = true;
             AllowDrop = true;
-            BorderStyle = BorderStyle.FixedSingle;
-            DoubleBuffered = true;
-
-            Columns.Add("#", 32, HorizontalAlignment.Right);
-            Columns.Add("", 200);
-            Columns.Add("", 56, HorizontalAlignment.Right);
-            Columns.Add("", 26, HorizontalAlignment.Center);
-
-            marker.BackColor = Color.FromArgb(232, 162, 58);
-            marker.Height = 2;
-            marker.Visible = false;
-            Controls.Add(marker);
+            animation.Interval = 15;
+            animation.Tick += delegate { Animate(); };
 
             editor.Visible = false;
             editor.BorderStyle = BorderStyle.FixedSingle;
-            editor.KeyDown += delegate(object s, KeyEventArgs e)
-            {
-                if (e.KeyCode == Keys.Enter) { EndEdit(true); e.SuppressKeyPress = true; }
-                else if (e.KeyCode == Keys.Escape) { EndEdit(false); e.SuppressKeyPress = true; }
-            };
-            editor.LostFocus += delegate { EndEdit(true); };
+            editor.KeyDown += OnEditorKey;
+            editor.LostFocus += delegate { EndEdit(true, false); };
             Controls.Add(editor);
-
-            Resize += delegate { FitColumns(); };
         }
 
-        public void SetHeaders(string title, string time)
+        // ---------- public ----------
+
+        public void SetHeaders(string title, string artist, string time)
         {
-            Columns[TitleColumn].Text = title;
-            Columns[2].Text = time;
+            titleHeader = title;
+            artistHeader = artist;
+            timeHeader = time;
+            Invalidate();
         }
 
-        /// <summary>Shows the album's tracks; keeps the selection on the same row number when possible.</summary>
+        public void SetTheme(Theme value)
+        {
+            theme = value;
+            editor.BackColor = theme.Surface;
+            editor.ForeColor = theme.Text;
+            Invalidate();
+        }
+
+        /// <summary>Shows the album's tracks. Rows that were already on screen glide to their new places.</summary>
         public void Display(Album source)
         {
             album = source;
-            int selected = SelectedIndices.Count > 0 ? SelectedIndices[0] : -1;
-            BeginUpdate();
-            Items.Clear();
+            if (selected >= album.Tracks.Count) selected = album.Tracks.Count - 1;
+            foreach (TrackInfo t in new List<TrackInfo>(drawnY.Keys))
+                if (!album.Tracks.Contains(t)) drawnY.Remove(t);
             for (int i = 0; i < album.Tracks.Count; i++)
-            {
-                TrackInfo t = album.Tracks[i];
-                ListViewItem item = new ListViewItem((i + 1).ToString());
-                item.SubItems.Add(t.Title);
-                item.SubItems.Add(t.Seconds / 60 + ":" + (t.Seconds % 60).ToString("00"));
-                item.SubItems.Add("×");
-                item.ToolTipText = t.FileName + (t.Artist.Length > 0 ? "\n" + t.Artist : "");
-                item.UseItemStyleForSubItems = false;
-                item.SubItems[0].ForeColor = Color.FromArgb(140, 142, 148);
-                item.SubItems[2].ForeColor = Color.FromArgb(110, 112, 118);
-                item.SubItems[RemoveColumn].ForeColor = Color.FromArgb(160, 162, 168);
-                if (!t.Readable || !t.CdFormat) item.SubItems[TitleColumn].ForeColor = Color.FromArgb(183, 28, 28);
-                Items.Add(item);
-            }
-            if (selected >= Items.Count) selected = Items.Count - 1;
-            if (selected >= 0) { Items[selected].Selected = true; Items[selected].Focused = true; }
-            EndUpdate();
-            FitColumns();
+                if (!drawnY.ContainsKey(album.Tracks[i])) drawnY[album.Tracks[i]] = i * rowHeight;
+            ClampScroll();
+            animation.Start();
+            Invalidate();
         }
 
         public void Select(int index)
         {
-            if (index < 0 || index >= Items.Count) return;
-            foreach (ListViewItem item in Items) item.Selected = false;
-            Items[index].Selected = true;
-            Items[index].Focused = true;
-            Items[index].EnsureVisible();
+            if (album == null || index < 0 || index >= album.Tracks.Count) return;
+            selected = index;
+            EnsureVisible(index);
+            Invalidate();
         }
 
-        // The title column takes whatever width is left; ClientSize already excludes a visible scroll bar.
-        void FitColumns()
+        protected override void OnFontChanged(EventArgs e)
         {
-            int title = ClientSize.Width - Columns[0].Width - Columns[2].Width - Columns[RemoveColumn].Width;
-            Columns[TitleColumn].Width = Math.Max(80, title);
+            base.OnFontChanged(e);
+            rowHeight = Font.Height + 10;
+            headerHeight = rowHeight;
         }
 
-        void Changed2()
+        // ---------- layout ----------
+
+        int Count
         {
-            if (Changed != null) Changed(this, EventArgs.Empty);
+            get { return album == null ? 0 : album.Tracks.Count; }
         }
 
-        // ----- remove and rename with the mouse -----
-
-        protected override void OnMouseClick(MouseEventArgs e)
+        int ViewHeight
         {
-            base.OnMouseClick(e);
-            ListViewHitTestInfo hit = HitTest(e.Location);
-            if (hit.Item == null || hit.SubItem == null || album == null) return;
-            if (hit.Item.SubItems.IndexOf(hit.SubItem) == RemoveColumn)
+            get { return Height - headerHeight - 2; }
+        }
+
+        bool HasScrollbar
+        {
+            get { return Count * rowHeight > ViewHeight; }
+        }
+
+        // x position and width of every column
+        void Columns(out int number, out int title, out int titleW, out int artist, out int artistW, out int time, out int remove)
+        {
+            int right = Width - 1 - (HasScrollbar ? 10 : 0);
+            number = 1;
+            remove = right - 26;
+            time = remove - 46;
+            int flexible = time - (number + 30);
+            titleW = (int)(flexible * 0.58);
+            artistW = flexible - titleW;
+            title = number + 30;
+            artist = title + titleW;
+        }
+
+        // Where every row should be right now: its index, shifted around a dragged row or a gap for dropped files.
+        float TargetY(int i)
+        {
+            int slot = i;
+            if (dragIndex >= 0)
             {
-                album.Remove(hit.Item.Index);
-                Changed2();
+                if (i == dragIndex) return dragMouseY - grabOffset + scroll - headerHeight - 1;
+                slot = i < dragIndex ? i : i - 1;
+                if (slot >= dropSlot) slot++;
             }
+            else if (gapSlot >= 0 && i >= gapSlot)
+            {
+                slot = i + 1;
+            }
+            return slot * rowHeight;
+        }
+
+        void Animate()
+        {
+            if (album == null) { animation.Stop(); return; }
+            bool moving = false;
+            for (int i = 0; i < album.Tracks.Count; i++)
+            {
+                TrackInfo t = album.Tracks[i];
+                float target = TargetY(i), y;
+                if (!drawnY.TryGetValue(t, out y)) y = target;
+                if (i == dragIndex) y = target;
+                else if (Math.Abs(target - y) < 0.5f) y = target;
+                else { y += (target - y) * 0.3f; moving = true; }
+                drawnY[t] = y;
+            }
+            if (dragIndex >= 0) { AutoScroll(); moving = true; }
+            Invalidate();
+            if (!moving && gapSlot < 0) animation.Stop();
+        }
+
+        void AutoScroll()
+        {
+            int y = dragMouseY - headerHeight;
+            float step = 0;
+            if (y < 20) step = -Math.Min(14, 20 - y);
+            else if (y > ViewHeight - 20) step = Math.Min(14, y - (ViewHeight - 20));
+            if (step != 0)
+            {
+                scroll += step;
+                ClampScroll();
+                UpdateDropSlot();
+            }
+        }
+
+        void ClampScroll()
+        {
+            float max = Math.Max(0, Count * rowHeight - ViewHeight);
+            scroll = Math.Max(0, Math.Min(max, scroll));
+        }
+
+        void EnsureVisible(int i)
+        {
+            float top = i * rowHeight;
+            if (top < scroll) scroll = top;
+            else if (top + rowHeight > scroll + ViewHeight) scroll = top + rowHeight - ViewHeight;
+            ClampScroll();
+        }
+
+        int RowAt(int y)
+        {
+            if (y < headerHeight + 1) return -1;
+            int i = (int)((y - headerHeight - 1 + scroll) / rowHeight);
+            return i >= 0 && i < Count ? i : -1;
+        }
+
+        // The slot (insert position) under a y coordinate, 0..Count.
+        int SlotAt(int y, int count)
+        {
+            int slot = (int)Math.Floor((y - headerHeight - 1 + scroll + rowHeight / 2f) / rowHeight);
+            return Math.Max(0, Math.Min(count, slot));
+        }
+
+        Column ColumnAt(int x)
+        {
+            int number, title, titleW, artist, artistW, time, remove;
+            Columns(out number, out title, out titleW, out artist, out artistW, out time, out remove);
+            if (x >= remove && x < remove + 26) return Column.Remove;
+            if (x >= time) return Column.Time;
+            if (x >= artist) return Column.Artist;
+            if (x >= title) return Column.Title;
+            return Column.Number;
+        }
+
+        // ---------- painting ----------
+
+        protected override void OnPaint(PaintEventArgs e)
+        {
+            Graphics g = e.Graphics;
+            g.Clear(theme.Surface);
+            g.TextRenderingHint = System.Drawing.Text.TextRenderingHint.ClearTypeGridFit;
+            int number, title, titleW, artist, artistW, time, remove;
+            Columns(out number, out title, out titleW, out artist, out artistW, out time, out remove);
+
+            using (Font small = new Font(Font.FontFamily, Font.Size - 0.5f))
+            {
+                // header
+                DrawText(g, "#", small, theme.Faint, new Rectangle(number, 0, 26, headerHeight), true);
+                DrawText(g, titleHeader, small, theme.Faint, new Rectangle(title + 6, 0, titleW - 8, headerHeight), false);
+                DrawText(g, artistHeader, small, theme.Faint, new Rectangle(artist + 6, 0, artistW - 8, headerHeight), false);
+                DrawText(g, timeHeader, small, theme.Faint, new Rectangle(time, 0, 40, headerHeight), true);
+                using (Pen line = new Pen(theme.Border)) g.DrawLine(line, 1, headerHeight, Width - 2, headerHeight);
+
+                Rectangle view = new Rectangle(1, headerHeight + 1, Width - 2, ViewHeight);
+                g.SetClip(view);
+                if (album != null)
+                {
+                    for (int i = 0; i < album.Tracks.Count; i++)
+                        if (i != dragIndex) DrawRow(g, i, small, number, title, titleW, artist, artistW, time, remove, false);
+                    if (gapSlot >= 0) DrawGap(g, gapSlot);
+                    if (dragIndex >= 0) DrawRow(g, dragIndex, small, number, title, titleW, artist, artistW, time, remove, true);
+                }
+                g.ResetClip();
+            }
+
+            if (HasScrollbar) DrawScrollbar(g);
+            using (Pen border = new Pen(Focused ? theme.Faint : theme.Border)) g.DrawRectangle(border, 0, 0, Width - 1, Height - 1);
+        }
+
+        void DrawRow(Graphics g, int i, Font small, int number, int title, int titleW, int artist, int artistW, int time, int remove, bool floating)
+        {
+            TrackInfo t = album.Tracks[i];
+            float y;
+            if (!drawnY.TryGetValue(t, out y)) y = i * rowHeight;
+            int top = (int)Math.Round(y - scroll) + headerHeight + 1;
+            if (top > Height || top + rowHeight < headerHeight) return;
+            Rectangle row = new Rectangle(1, top, Width - 2 - (HasScrollbar ? 10 : 0), rowHeight);
+
+            if (floating)
+            {
+                using (SolidBrush shadow = new SolidBrush(Color.FromArgb(theme.Dark ? 120 : 40, 0, 0, 0)))
+                    g.FillRectangle(shadow, row.X + 2, row.Y + 3, row.Width - 2, row.Height);
+                using (SolidBrush fill = new SolidBrush(theme.Raised)) g.FillRectangle(fill, row);
+                using (SolidBrush bar = new SolidBrush(theme.Accent)) g.FillRectangle(bar, row.X, row.Y, 3, row.Height);
+            }
+            else if (i == selected)
+            {
+                using (SolidBrush fill = new SolidBrush(theme.Selection)) g.FillRectangle(fill, row);
+            }
+            else if (i == hover && dragIndex < 0)
+            {
+                using (SolidBrush fill = new SolidBrush(theme.Hover)) g.FillRectangle(fill, row);
+            }
+
+            bool bad = !t.Readable || !t.Supported;
+            Color text = i == selected && !floating ? theme.SelectionText : theme.Text;
+            DrawText(g, (i + 1).ToString(), small, theme.Faint, new Rectangle(number, top, 26, rowHeight), true);
+            DrawText(g, t.Title, Font, bad ? theme.Danger : text, new Rectangle(title + 6, top, titleW - 8, rowHeight), false);
+            DrawText(g, t.Artist, Font, theme.Muted, new Rectangle(artist + 6, top, artistW - 8, rowHeight), false);
+            DrawText(g, t.Seconds / 60 + ":" + (t.Seconds % 60).ToString("00"), small, theme.Muted, new Rectangle(time, top, 40, rowHeight), true);
+            bool hot = i == hover && hoverRemove && dragIndex < 0;
+            DrawText(g, "×", Font, hot ? theme.Danger : theme.Faint, new Rectangle(remove, top, 26, rowHeight), true, true);
+        }
+
+        void DrawGap(Graphics g, int slot)
+        {
+            int top = (int)(slot * rowHeight - scroll) + headerHeight + 1;
+            Rectangle r = new Rectangle(6, top + 3, Width - 14 - (HasScrollbar ? 10 : 0), rowHeight - 6);
+            using (Pen pen = new Pen(theme.Accent, 1.5f))
+            {
+                pen.DashStyle = DashStyle.Dash;
+                g.DrawRectangle(pen, r);
+            }
+        }
+
+        void DrawScrollbar(Graphics g)
+        {
+            Rectangle thumb = Thumb();
+            using (SolidBrush track = new SolidBrush(theme.Surface)) g.FillRectangle(track, Width - 11, headerHeight + 1, 10, ViewHeight);
+            using (SolidBrush brush = new SolidBrush(draggingThumb ? theme.Muted : theme.Border))
+            {
+                g.SmoothingMode = SmoothingMode.AntiAlias;
+                using (GraphicsPath p = Pill(thumb)) g.FillPath(brush, p);
+                g.SmoothingMode = SmoothingMode.Default;
+            }
+        }
+
+        Rectangle Thumb()
+        {
+            float content = Math.Max(1, Count * rowHeight);
+            int h = Math.Max(24, (int)(ViewHeight * ViewHeight / content));
+            float max = Math.Max(1, content - ViewHeight);
+            int y = headerHeight + 1 + (int)((ViewHeight - h) * (scroll / max));
+            return new Rectangle(Width - 9, y + 2, 6, h - 4);
+        }
+
+        static GraphicsPath Pill(Rectangle r)
+        {
+            GraphicsPath p = new GraphicsPath();
+            int d = r.Width;
+            p.AddArc(r.X, r.Y, d, d, 180, 180);
+            p.AddArc(r.X, r.Bottom - d, d, d, 0, 180);
+            p.CloseFigure();
+            return p;
+        }
+
+        static void DrawText(Graphics g, string text, Font font, Color color, Rectangle r, bool rightOrCenter, bool center = false)
+        {
+            TextFormatFlags flags = TextFormatFlags.VerticalCenter | TextFormatFlags.EndEllipsis | TextFormatFlags.NoPrefix | TextFormatFlags.SingleLine;
+            if (center) flags |= TextFormatFlags.HorizontalCenter;
+            else if (rightOrCenter) flags |= TextFormatFlags.Right;
+            TextRenderer.DrawText(g, text ?? "", font, r, color, flags);
+        }
+
+        // ---------- mouse ----------
+
+        protected override void OnMouseDown(MouseEventArgs e)
+        {
+            base.OnMouseDown(e);
+            Focus();
+            EndEdit(true, false);
+            if (e.Button != MouseButtons.Left) return;
+            if (HasScrollbar && e.X >= Width - 11 && e.Y > headerHeight)
+            {
+                Rectangle thumb = Thumb();
+                if (e.Y >= thumb.Top && e.Y <= thumb.Bottom) { draggingThumb = true; thumbGrab = e.Y - thumb.Top; }
+                else { scroll += e.Y < thumb.Top ? -ViewHeight : ViewHeight; ClampScroll(); }
+                Invalidate();
+                return;
+            }
+            int i = RowAt(e.Y);
+            if (i < 0) return;
+            selected = i;
+            pressed = true;
+            pressPoint = e.Location;
+            pressIndex = i;
+            Invalidate();
+        }
+
+        protected override void OnMouseMove(MouseEventArgs e)
+        {
+            base.OnMouseMove(e);
+            if (draggingThumb)
+            {
+                Rectangle thumb = Thumb();
+                float track = ViewHeight - (thumb.Height + 4);
+                float content = Count * rowHeight - ViewHeight;
+                scroll = (e.Y - thumbGrab - headerHeight - 1) / Math.Max(1f, track) * content;
+                ClampScroll();
+                Invalidate();
+                return;
+            }
+            if (pressed && dragIndex < 0 && (Math.Abs(e.Y - pressPoint.Y) > 4 || Math.Abs(e.X - pressPoint.X) > 8))
+            {
+                dragIndex = pressIndex;
+                float y;
+                drawnY.TryGetValue(album.Tracks[dragIndex], out y);
+                grabOffset = pressPoint.Y - ((int)Math.Round(y - scroll) + headerHeight + 1);
+                Cursor = Cursors.SizeNS;
+            }
+            if (dragIndex >= 0)
+            {
+                dragMouseY = Math.Max(headerHeight - rowHeight / 2, Math.Min(Height + rowHeight / 2, e.Y));
+                UpdateDropSlot();
+                animation.Start();
+                return;
+            }
+
+            int row = RowAt(e.Y);
+            bool remove = row >= 0 && ColumnAt(e.X) == Column.Remove;
+            if (row != hover || remove != hoverRemove)
+            {
+                hover = row;
+                hoverRemove = remove;
+                Cursor = remove ? Cursors.Hand : Cursors.Default;
+                tip.SetToolTip(this, row >= 0 && !remove ? album.Tracks[row].FileName : (remove ? L.S("Remove", "Çıkar") : ""));
+                Invalidate();
+            }
+        }
+
+        void UpdateDropSlot()
+        {
+            int slot = SlotAt(dragMouseY - grabOffset + rowHeight / 2, Count - 1);
+            if (slot != dropSlot) { dropSlot = slot; animation.Start(); }
+        }
+
+        protected override void OnMouseUp(MouseEventArgs e)
+        {
+            base.OnMouseUp(e);
+            if (draggingThumb) { draggingThumb = false; Invalidate(); return; }
+            if (dragIndex >= 0)
+            {
+                int from = dragIndex, to = Math.Max(0, Math.Min(Count - 1, dropSlot));
+                dragIndex = -1;
+                dropSlot = -1;
+                Cursor = Cursors.Default;
+                if (to != from)
+                {
+                    album.Move(from, to);
+                    selected = to;
+                    RaiseChanged();
+                }
+                animation.Start();
+            }
+            else if (pressed && pressIndex >= 0 && RowAt(e.Y) == pressIndex && ColumnAt(e.X) == Column.Remove)
+            {
+                album.Remove(pressIndex);
+                RaiseChanged();
+            }
+            pressed = false;
+            pressIndex = -1;
+            Invalidate();
+        }
+
+        protected override void OnMouseLeave(EventArgs e)
+        {
+            base.OnMouseLeave(e);
+            if (hover != -1) { hover = -1; hoverRemove = false; Invalidate(); }
         }
 
         protected override void OnMouseDoubleClick(MouseEventArgs e)
         {
             base.OnMouseDoubleClick(e);
-            ListViewHitTestInfo hit = HitTest(e.Location);
-            if (hit.Item != null && hit.Item.SubItems.IndexOf(hit.SubItem) != RemoveColumn) BeginEdit(hit.Item.Index);
+            int row = RowAt(e.Y);
+            Column c = ColumnAt(e.X);
+            if (row >= 0 && (c == Column.Title || c == Column.Artist)) BeginEdit(row, c);
+            else if (row >= 0 && c != Column.Remove) BeginEdit(row, Column.Title);
+        }
+
+        protected override void OnMouseWheel(MouseEventArgs e)
+        {
+            base.OnMouseWheel(e);
+            EndEdit(true, false);
+            scroll -= e.Delta / 120f * rowHeight * 3;
+            ClampScroll();
+            Invalidate();
+        }
+
+        // ---------- keyboard ----------
+
+        protected override bool IsInputKey(Keys key)
+        {
+            Keys k = key & Keys.KeyCode;
+            return k == Keys.Up || k == Keys.Down || base.IsInputKey(key);
         }
 
         protected override void OnKeyDown(KeyEventArgs e)
         {
             base.OnKeyDown(e);
-            if (album == null || SelectedIndices.Count == 0) return;
-            int i = SelectedIndices[0];
-            if (e.KeyCode == Keys.Delete)
+            if (album == null || Count == 0) return;
+            if (selected < 0) selected = 0;
+            if (e.Alt && (e.KeyCode == Keys.Up || e.KeyCode == Keys.Down))
             {
-                album.Remove(i);
-                Changed2();
-                e.Handled = true;
-            }
-            else if (e.KeyCode == Keys.F2)
-            {
-                BeginEdit(i);
-                e.Handled = true;
-            }
-            else if (e.Alt && (e.KeyCode == Keys.Up || e.KeyCode == Keys.Down))
-            {
-                int to = e.KeyCode == Keys.Up ? i - 1 : i + 1;
-                if (to >= 0 && to < album.Tracks.Count)
+                int to = e.KeyCode == Keys.Up ? selected - 1 : selected + 1;
+                if (to >= 0 && to < Count)
                 {
-                    album.Move(i, to);
-                    Changed2();
-                    Select(to);
+                    album.Move(selected, to);
+                    selected = to;
+                    EnsureVisible(to);
+                    RaiseChanged();
                 }
+                e.Handled = e.SuppressKeyPress = true;
+            }
+            else if (e.KeyCode == Keys.Up || e.KeyCode == Keys.Down)
+            {
+                Select(Math.Max(0, Math.Min(Count - 1, selected + (e.KeyCode == Keys.Up ? -1 : 1))));
                 e.Handled = true;
-                e.SuppressKeyPress = true;
+            }
+            else if (e.KeyCode == Keys.Delete)
+            {
+                album.Remove(selected);
+                RaiseChanged();
+                e.Handled = true;
+            }
+            else if (e.KeyCode == Keys.F2 || e.KeyCode == Keys.Enter)
+            {
+                BeginEdit(selected, Column.Title);
+                e.Handled = e.SuppressKeyPress = true;
             }
         }
 
-        void BeginEdit(int index)
+        // ---------- editing ----------
+
+        void BeginEdit(int row, Column column)
         {
-            if (album == null || index < 0 || index >= Items.Count) return;
-            EndEdit(true);
-            editing = index;
-            Rectangle r = Items[index].SubItems[TitleColumn].Bounds;
-            editor.SetBounds(r.Left, r.Top, Columns[TitleColumn].Width, r.Height);
-            editor.Text = album.Tracks[index].Title;
+            if (album == null || row < 0 || row >= Count) return;
+            EndEdit(true, false);
+            selected = row;
+            EnsureVisible(row);
+            int number, title, titleW, artist, artistW, time, remove;
+            Columns(out number, out title, out titleW, out artist, out artistW, out time, out remove);
+            int top = (int)Math.Round(row * rowHeight - scroll) + headerHeight + 1;
+            int x = column == Column.Artist ? artist + 2 : title + 2;
+            int w = column == Column.Artist ? artistW - 4 : titleW - 4;
+            editRow = row;
+            editColumn = column;
+            editor.Font = Font;
+            editor.SetBounds(x, top + (rowHeight - editor.PreferredHeight) / 2, w, editor.PreferredHeight);
+            editor.Text = column == Column.Artist ? album.Tracks[row].Artist : album.Tracks[row].Title;
             editor.Visible = true;
             editor.Focus();
             editor.SelectAll();
+            Invalidate();
         }
 
-        void EndEdit(bool keep)
+        void OnEditorKey(object sender, KeyEventArgs e)
         {
-            if (editing < 0) return;
-            int index = editing;
-            editing = -1;
-            editor.Visible = false;
-            string text = editor.Text.Trim();
-            if (keep && album != null && index < album.Tracks.Count && text.Length > 0 && text != album.Tracks[index].Title)
+            if (e.KeyCode == Keys.Enter) { EndEdit(true, false); Focus(); e.SuppressKeyPress = true; }
+            else if (e.KeyCode == Keys.Escape) { EndEdit(false, false); Focus(); e.SuppressKeyPress = true; }
+            else if (e.KeyCode == Keys.Tab) { EndEdit(true, !e.Shift); e.SuppressKeyPress = true; }
+        }
+
+        protected override bool ProcessDialogKey(Keys keyData)
+        {
+            if (editor.Visible && (keyData == Keys.Tab || keyData == (Keys.Tab | Keys.Shift)))
             {
-                album.Tracks[index].Title = text;
-                Changed2();
+                EndEdit(true, keyData == Keys.Tab);
+                return true;
             }
+            return base.ProcessDialogKey(keyData);
         }
 
-        // ----- drag to reorder, drop files between rows -----
-
-        protected override void OnItemDrag(ItemDragEventArgs e)
+        // Keeps or drops the edit; with moveOn, opens the next field (title, then artist, then the next row's title).
+        void EndEdit(bool keep, bool moveOn)
         {
-            base.OnItemDrag(e);
-            ListViewItem item = e.Item as ListViewItem;
-            if (item == null) return;
-            DataObject data = new DataObject();
-            data.SetData(RowFormat, item.Index);
-            DoDragDrop(data, DragDropEffects.Move);
-            marker.Visible = false;
+            if (editRow < 0) return;
+            int row = editRow;
+            Column column = editColumn;
+            editRow = -1;
+            editColumn = Column.None;
+            editor.Visible = false;
+            if (keep && album != null && row < Count)
+            {
+                string text = editor.Text.Trim();
+                TrackInfo t = album.Tracks[row];
+                bool changed = false;
+                if (column == Column.Title && text.Length > 0 && text != t.Title) { t.Title = text; changed = true; }
+                if (column == Column.Artist && text != t.Artist) { t.Artist = text; changed = true; }
+                if (changed) RaiseChanged();
+            }
+            if (moveOn && album != null)
+            {
+                if (column == Column.Title) BeginEdit(row, Column.Artist);
+                else if (row + 1 < Count) BeginEdit(row + 1, Column.Title);
+            }
+            Invalidate();
         }
+
+        void RaiseChanged()
+        {
+            if (Changed != null) Changed(this, EventArgs.Empty);
+        }
+
+        // ---------- files dropped from outside ----------
 
         protected override void OnDragEnter(DragEventArgs e)
         {
             base.OnDragEnter(e);
-            UpdateDrag(e);
+            OnDragOver(e);
         }
 
         protected override void OnDragOver(DragEventArgs e)
         {
             base.OnDragOver(e);
-            UpdateDrag(e);
+            if (!e.Data.GetDataPresent(DataFormats.FileDrop)) { e.Effect = DragDropEffects.None; return; }
+            e.Effect = DragDropEffects.Copy;
+            int slot = SlotAt(PointToClient(new Point(e.X, e.Y)).Y, Count);
+            if (slot != gapSlot) { gapSlot = slot; animation.Start(); }
         }
 
         protected override void OnDragLeave(EventArgs e)
         {
             base.OnDragLeave(e);
-            marker.Visible = false;
-        }
-
-        void UpdateDrag(DragEventArgs e)
-        {
-            if (e.Data.GetDataPresent(RowFormat)) e.Effect = DragDropEffects.Move;
-            else if (e.Data.GetDataPresent(DataFormats.FileDrop)) e.Effect = DragDropEffects.Copy;
-            else { e.Effect = DragDropEffects.None; return; }
-
-            int before = DropIndex(PointToClient(new Point(e.X, e.Y)));
-            int y;
-            if (Items.Count == 0) y = 24;
-            else if (before < Items.Count) y = GetItemRect(before).Top;
-            else y = GetItemRect(Items.Count - 1).Bottom;
-            marker.SetBounds(0, Math.Max(0, y - 1), ClientSize.Width, 2);
-            marker.Visible = true;
-            marker.BringToFront();
-
-            // scroll when dragging near the edges
-            Point p = PointToClient(new Point(e.X, e.Y));
-            if (Items.Count > 0)
-            {
-                if (p.Y < 34 && TopItem != null && TopItem.Index > 0) Items[TopItem.Index - 1].EnsureVisible();
-                else if (p.Y > ClientSize.Height - 12)
-                {
-                    ListViewItem last = GetItemAt(4, ClientSize.Height - 6);
-                    if (last != null && last.Index + 1 < Items.Count) Items[last.Index + 1].EnsureVisible();
-                }
-            }
-        }
-
-        // The row an item dropped at this point should land before (Items.Count = at the end).
-        int DropIndex(Point p)
-        {
-            for (int i = 0; i < Items.Count; i++)
-            {
-                Rectangle r = GetItemRect(i);
-                if (p.Y < r.Top + r.Height / 2) return i;
-            }
-            return Items.Count;
+            gapSlot = -1;
+            animation.Start();
         }
 
         protected override void OnDragDrop(DragEventArgs e)
         {
             base.OnDragDrop(e);
-            marker.Visible = false;
-            int before = DropIndex(PointToClient(new Point(e.X, e.Y)));
-            if (e.Data.GetDataPresent(RowFormat) && album != null)
-            {
-                int from = (int)e.Data.GetData(RowFormat);
-                int to = before > from ? before - 1 : before;
-                if (to != from)
-                {
-                    album.Move(from, to);
-                    Changed2();
-                    Select(to);
-                }
-            }
-            else if (e.Data.GetDataPresent(DataFormats.FileDrop))
-            {
-                string[] paths = e.Data.GetData(DataFormats.FileDrop) as string[];
-                if (paths != null && FilesDropped != null) FilesDropped(paths, before);
-            }
+            int slot = gapSlot >= 0 ? gapSlot : Count;
+            gapSlot = -1;
+            animation.Start();
+            string[] paths = e.Data.GetData(DataFormats.FileDrop) as string[];
+            if (paths != null && FilesDropped != null) FilesDropped(paths, slot);
+        }
+
+        protected override void Dispose(bool disposing)
+        {
+            if (disposing) { animation.Dispose(); tip.Dispose(); }
+            base.Dispose(disposing);
         }
     }
 }

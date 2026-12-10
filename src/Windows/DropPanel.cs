@@ -12,6 +12,7 @@ namespace Platter.Windows
         public string Subtitle = "";
         public Image Icon;
         public bool Hot;
+        public Theme Theme = Theme.Light;
 
         public DropPanel()
         {
@@ -34,9 +35,9 @@ namespace Platter.Windows
             {
                 if (Hot)
                 {
-                    using (SolidBrush fill = new SolidBrush(Color.FromArgb(24, 232, 162, 58))) g.FillPath(fill, path);
+                    using (SolidBrush fill = new SolidBrush(Color.FromArgb(Theme.Dark ? 40 : 24, Theme.Accent))) g.FillPath(fill, path);
                 }
-                using (Pen pen = new Pen(Hot ? Color.FromArgb(232, 162, 58) : Color.FromArgb(170, 170, 176), 1.5f))
+                using (Pen pen = new Pen(Hot ? Theme.Accent : Theme.Faint, 1.5f))
                 {
                     pen.DashStyle = DashStyle.Dash;
                     g.DrawPath(pen, path);
@@ -55,8 +56,8 @@ namespace Platter.Windows
             center.Trimming = StringTrimming.EllipsisCharacter;
             center.FormatFlags = StringFormatFlags.NoWrap;
             using (Font big = new Font(Font.FontFamily, 12f, FontStyle.Bold))
-            using (SolidBrush dark = new SolidBrush(Color.FromArgb(32, 33, 36)))
-            using (SolidBrush grey = new SolidBrush(Color.FromArgb(110, 112, 118)))
+            using (SolidBrush dark = new SolidBrush(Theme.Text))
+            using (SolidBrush grey = new SolidBrush(Theme.Muted))
             {
                 g.DrawString(Title, big, dark, new RectangleF(12, top, Width - 24, 26), center);
                 g.DrawString(Subtitle, Font, grey, new RectangleF(12, top + 28, Width - 24, 22), center);
