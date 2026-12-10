@@ -15,6 +15,8 @@ A tiny desktop tool that burns a folder of FLAC/WAV files to a standard audio CD
 | 3 | Burning: decode, cue sheet with CD-Text, confirmation, progress, eject | code done and tested without a disc; first real burn pending |
 | 4 | Options (speed, CD-Text on/off, verify, test run, gap, eject, language), polish, screenshots | planned |
 | 5 | Linux front end over the same Core | later |
+| - | Track order inside Platter: see the list, drag to reorder, leave tracks out (requested by the maintainer) | wanted |
+| - | More input formats: MP3, M4A/AAC first (most people have these), then others as far as practical. On Windows, Media Foundation decodes MP3 and AAC without extra downloads; Linux will need a decoder such as ffmpeg (requested by the maintainer) | wanted |
 
 ## Hard constraints
 
@@ -99,4 +101,4 @@ These save hours; trust them unless you re-verify.
 
 ## Out of scope
 
-MP3 and other formats, resampling or converting to 44.1 kHz/16-bit, erasing discs, copying discs, data CDs, DVD/Blu-ray, cover art, online lookups. Say no to these unless the maintainer changes this file.
+Erasing discs, copying discs, data CDs, DVD/Blu-ray, cover art, online lookups. Say no to these unless the maintainer changes this file.
