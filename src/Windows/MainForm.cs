@@ -71,6 +71,9 @@ namespace Platter.Windows
         bool busy;
         bool loading;
         bool installing;
+        bool analyzing;
+        string cardAction = "";
+        readonly TrimPanel trimPanel;
 
         Theme T
         {
@@ -106,10 +109,17 @@ namespace Platter.Windows
             BuildTop();
             BuildBottom();
             BuildOptions();
+            trimPanel = new TrimPanel(tips);
+            trimPanel.SetBounds(MainWidth, 0, OptionsWidth, WindowHeight);
+            trimPanel.Visible = false;
+            trimPanel.Applied += delegate { ShowList(); CloseTrim(); };
+            trimPanel.CloseRequested += delegate { CloseTrim(); };
+            list.TrimRequested += delegate(int index) { OpenTrim(index); };
+            FormClosed += delegate { TrimCache.Clear(); };
 
             Controls.AddRange(new Control[] {
                 drop, nameLabel, nameField, list, addButton, sortButton, clearButton, capBar,
-                driveLabel, drives, card, burn, gear, options });
+                driveLabel, drives, card, burn, gear, options, trimPanel });
             foreach (Label holder in new Label[] { discLabel, status, note })
             {
                 holder.TextChanged += delegate { RefreshCard(); };
@@ -139,6 +149,7 @@ namespace Platter.Windows
 
             ApplyTheme();
             ApplyTexts();
+            ShowSide(settings.OptionsOpen ? "options" : "");
             LoadDrives();
             if (!string.IsNullOrEmpty(startFolder) && Directory.Exists(startFolder)) AddPaths(new string[] { startFolder }, 0);
             else ShowList();
@@ -189,7 +200,7 @@ namespace Platter.Windows
             drives.SelectedIndexChanged += delegate { RefreshDisc(); };
 
             card.SetBounds(24, 396, 352, 50);
-            card.ActionClicked += delegate { InstallTools(); };
+            card.ActionClicked += delegate { if (cardAction == "tools") InstallTools(); else if (cardAction == "trim") TrimAllSilence(); };
 
             burn.SetBounds(24, 456, 304, 40);
             burn.Primary = true;
@@ -293,11 +304,91 @@ namespace Platter.Windows
 
         void ToggleOptions()
         {
-            settings.OptionsOpen = !settings.OptionsOpen;
+            settings.OptionsOpen = !options.Visible;
             settings.Save();
-            ClientSize = new Size(settings.OptionsOpen ? MainWidth + OptionsWidth : MainWidth, WindowHeight);
-            gear.Pressed = settings.OptionsOpen;
+            ShowSide(settings.OptionsOpen ? "options" : "");
+        }
+
+        /// <summary>The column on the right shows the options, the trim panel, or nothing.</summary>
+        void ShowSide(string which)
+        {
+            if (which != "trim") TrimCache.Stop();
+            options.Visible = which == "options";
+            trimPanel.Visible = which == "trim";
+            ClientSize = new Size(which.Length > 0 ? MainWidth + OptionsWidth : MainWidth, WindowHeight);
+            gear.Pressed = which == "options";
             gear.Invalidate();
+        }
+
+        void OpenTrim(int index)
+        {
+            if (busy || analyzing || index < 0 || index >= album.Tracks.Count) return;
+            trimPanel.Open(album.Tracks[index], index + 1);
+            ShowSide("trim");
+        }
+
+        void CloseTrim()
+        {
+            ShowSide(settings.OptionsOpen ? "options" : "");
+        }
+
+        // Finds the silence at both ends of every track that wasn't trimmed by hand, and cuts it.
+        void TrimAllSilence()
+        {
+            if (busy || analyzing || album.Tracks.Count == 0) return;
+            analyzing = true;
+            List<TrackInfo> tracks = new List<TrackInfo>(album.Tracks);
+            long before = album.TotalSectors;
+            foreach (Control c in new Control[] { list, addButton, sortButton, clearButton, drop }) c.Enabled = false;
+            note.Text = "";
+            progress = 0;
+            SetStatus(L.S("Looking for silence…", "Sessizlik aranıyor…"), T.Text);
+            ThreadPool.QueueUserWorkItem(delegate
+            {
+                long[] starts = new long[tracks.Count], ends = new long[tracks.Count];
+                bool[] found = new bool[tracks.Count];
+                for (int i = 0; i < tracks.Count; i++)
+                {
+                    int done = i;
+                    try
+                    {
+                        BeginInvoke((MethodInvoker)delegate
+                        {
+                            progress = (double)done / tracks.Count;
+                            SetStatus(L.S("Looking for silence… ", "Sessizlik aranıyor… ") + (done + 1) + " / " + tracks.Count, T.Text);
+                        });
+                    }
+                    catch (InvalidOperationException) { return; }
+                    if (tracks[i].Trimmed) continue; // keep what was cut by hand
+                    Waveform w = TrimCache.Analyze(tracks[i]);
+                    if (w == null) continue;
+                    Trim.FindSilence(w, out starts[i], out ends[i]);
+                    found[i] = true;
+                    if (tracks[i].SampleRate == 44100) tracks[i].Samples = w.Frames;
+                }
+                try
+                {
+                    BeginInvoke((MethodInvoker)delegate
+                    {
+                        for (int i = 0; i < tracks.Count; i++)
+                        {
+                            if (!found[i]) continue;
+                            tracks[i].TrimStart = starts[i];
+                            tracks[i].TrimEnd = ends[i];
+                        }
+                        analyzing = false;
+                        progress = -1;
+                        foreach (Control c in new Control[] { list, addButton, sortButton, clearButton, drop }) c.Enabled = true;
+                        ShowList();
+                        long saved = Math.Max(0, before - album.TotalSectors);
+                        SetStatus(saved > 0
+                            ? string.Format(L.S("Silence trimmed: {0} minutes saved.", "Sessizlik kırpıldı: {0} dakika kazanıldı."), Time(saved))
+                            : L.S("No silence worth trimming was found.", "Kırpmaya değer bir sessizlik bulunamadı."),
+                            saved > 0 && DiscSectors() >= NeededSectors() ? T.Success : T.Text);
+                    });
+                }
+                catch (InvalidOperationException) { }
+            });
         }
 
         /// <summary>
@@ -307,7 +398,7 @@ namespace Platter.Windows
         void RefreshCard()
         {
             Theme t = T;
-            if (busy)
+            if (busy || analyzing)
             {
                 card.Action = "";
                 card.SetState(StatusCard.Kind.Neutral, status.Text, note.Text);
@@ -316,7 +407,9 @@ namespace Platter.Windows
             }
             card.Progress = -1;
             bool missing = ToolInstaller.Missing && !installing;
-            card.Action = missing ? L.S("Download (4 MB)", "İndir (4 MB)") : "";
+            bool tooLong = album.Tracks.Count > 0 && DiscSectors() < NeededSectors();
+            cardAction = missing ? "tools" : tooLong ? "trim" : "";
+            card.Action = missing ? L.S("Download (4 MB)", "İndir (4 MB)") : tooLong ? L.S("Trim silence", "Sessizliği kırp") : "";
 
             bool statusLoud = status.ForeColor == t.Danger || status.ForeColor == t.Success;
             StatusCard.Kind kind = StatusCard.Kind.Neutral;
@@ -351,6 +444,7 @@ namespace Platter.Windows
                 w.SetTheme(t);
             gear.Pressed = settings.OptionsOpen;
             foreach (InfoIcon icon in infos.Values) icon.SetTheme(t);
+            trimPanel.SetTheme(t);
             Theme.TitleBar(this, t.Dark);
             if (!checking && !busy) ShowDisc();
             UpdateStatus();
@@ -420,6 +514,7 @@ namespace Platter.Windows
             themeBox.SetItems(new string[] { L.S("Light", "Açık"), L.S("Dark", "Koyu") }, settings.Dark ? 1 : 0);
             loading = false;
 
+            trimPanel.ApplyTexts();
             drop.Title = L.S("Drop music here", "Müzikleri buraya bırak");
             drop.Subtitle = L.S("a folder or single files · or click to choose a folder", "klasör ya da tek tek dosya · ya da tıklayıp klasör seç");
             drop.Invalidate();
@@ -521,6 +616,7 @@ namespace Platter.Windows
         void ShowList()
         {
             if (album.Tracks.Count == 0) album.Clear();
+            if (trimPanel.Visible && !album.Tracks.Contains(trimPanel.Track)) CloseTrim(); // the track being trimmed was removed
             bool has = album.Tracks.Count > 0;
             drop.Visible = !has;
             foreach (Control c in new Control[] { nameLabel, nameBox, list, addButton, sortButton, clearButton, capBar })
@@ -613,7 +709,7 @@ namespace Platter.Windows
 
             long left = DiscSectors() - NeededSectors();
             if (left < 0)
-                SetStatus(L.S("Remove a track or two so the list fits on the disc.", "Liste diske sığsın diye bir iki parça çıkar."), T.Danger);
+                SetStatus(L.S("Trim the silence at the ends of the tracks, or remove a track.", "Şarkıların başındaki ve sonundaki sessizliği kırp ya da bir parça çıkar."), T.Danger);
             else if (disc.Kind == DiscKind.Blank)
                 SetStatus(L.S("Ready to burn.", "Yazmaya hazır."), T.Text);
             else
@@ -902,7 +998,7 @@ namespace Platter.Windows
         void SetBusy(bool on, string text, double fraction)
         {
             busy = on;
-            foreach (Control c in new Control[] { drop, nameBox, list, addButton, sortButton, clearButton, options })
+            foreach (Control c in new Control[] { drop, nameBox, list, addButton, sortButton, clearButton, options, trimPanel })
                 c.Enabled = !on;
             drives.Enabled = !on && drives.Items.Count > 0 && drives.Items[0] is DriveItem;
             burn.Cursor = on ? Cursors.Default : Cursors.Hand; // stays enabled so it keeps readable; OnBurn ignores clicks while busy

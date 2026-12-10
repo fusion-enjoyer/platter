@@ -14,7 +14,7 @@ namespace Platter.Windows
     /// </summary>
     public class TrackList : Control
     {
-        enum Column { None, Number, Title, Artist, Time, Remove }
+        enum Column { None, Number, Title, Artist, Time, Trim, Remove }
 
         readonly Timer animation = new Timer();
         readonly TextBox editor = new TextBox();
@@ -27,7 +27,7 @@ namespace Platter.Windows
         int rowHeight = 26, headerHeight = 26;
         float scroll;
         int selected = -1, hover = -1;
-        bool hoverRemove;
+        bool hoverRemove, hoverTrim;
 
         // dragging a row
         bool pressed;
@@ -48,6 +48,8 @@ namespace Platter.Windows
 
         public event EventHandler Changed;
         public event Action<string[], int> FilesDropped;
+        /// <summary>Raised when the scissors of a row are clicked, with the row index.</summary>
+        public event Action<int> TrimRequested;
 
         public TrackList()
         {
@@ -135,7 +137,7 @@ namespace Platter.Windows
             int right = Width - 1 - (HasScrollbar ? 10 : 0);
             number = 1;
             remove = right - 26;
-            time = remove - 46;
+            time = remove - 24 - 46; // the scissors sit between the time and the cross
             int flexible = time - (number + 30);
             titleW = (int)(flexible * 0.58);
             artistW = flexible - titleW;
@@ -226,6 +228,7 @@ namespace Platter.Windows
             int number, title, titleW, artist, artistW, time, remove;
             Columns(out number, out title, out titleW, out artist, out artistW, out time, out remove);
             if (x >= remove && x < remove + 26) return Column.Remove;
+            if (x >= remove - 24 && x < remove) return Column.Trim;
             if (x >= time) return Column.Time;
             if (x >= artist) return Column.Artist;
             if (x >= title) return Column.Title;
@@ -350,7 +353,10 @@ namespace Platter.Windows
             DrawText(g, (i + 1).ToString(), small, theme.Faint, new Rectangle(number, top, 26, rowHeight), true);
             DrawText(g, t.Title, Font, bad ? theme.Danger : text, new Rectangle(title + 6, top, titleW - 8, rowHeight), false);
             DrawText(g, t.Artist, Font, theme.Muted, new Rectangle(artist + 6, top, artistW - 8, rowHeight), false);
-            DrawText(g, t.Seconds / 60 + ":" + (t.Seconds % 60).ToString("00"), small, theme.Muted, new Rectangle(time, top, 40, rowHeight), true);
+            DrawText(g, t.Seconds / 60 + ":" + (t.Seconds % 60).ToString("00"), small, t.Trimmed ? theme.Accent : theme.Muted, new Rectangle(time, top, 40, rowHeight), true);
+            bool hotTrim = i == hover && hoverTrim && dragIndex < 0;
+            using (Font icons = Draw.Icons(9f))
+                DrawText(g, "\uE8C6", icons, hotTrim || t.Trimmed ? theme.Accent : theme.Faint, new Rectangle(remove - 24, top, 24, rowHeight), true, true); // scissors
             bool hot = i == hover && hoverRemove && dragIndex < 0;
             DrawText(g, "×", Font, hot ? theme.Danger : theme.Faint, new Rectangle(remove, top, 26, rowHeight), true, true);
         }
@@ -478,12 +484,15 @@ namespace Platter.Windows
 
             int row = RowAt(e.Y);
             bool remove = row >= 0 && ColumnAt(e.X) == Column.Remove;
-            if (row != hover || remove != hoverRemove)
+            bool trim = row >= 0 && ColumnAt(e.X) == Column.Trim;
+            if (row != hover || remove != hoverRemove || trim != hoverTrim)
             {
                 hover = row;
                 hoverRemove = remove;
-                Cursor = remove ? Cursors.Hand : Cursors.Default;
-                tip.SetToolTip(this, row >= 0 && !remove ? album.Tracks[row].FileName : (remove ? L.S("Remove", "Çıkar") : ""));
+                hoverTrim = trim;
+                Cursor = remove || trim ? Cursors.Hand : Cursors.Default;
+                string text = row < 0 ? "" : remove ? L.S("Remove", "Çıkar") : trim ? L.S("Trim", "Kes") : album.Tracks[row].FileName;
+                tip.SetToolTip(this, text);
                 Invalidate();
             }
         }
@@ -518,6 +527,10 @@ namespace Platter.Windows
                 album.Remove(pressIndex);
                 RaiseChanged();
             }
+            else if (pressed && pressIndex >= 0 && RowAt(e.Y) == pressIndex && ColumnAt(e.X) == Column.Trim)
+            {
+                if (TrimRequested != null) TrimRequested(pressIndex);
+            }
             pressed = false;
             pressIndex = -1;
             Invalidate();
@@ -526,7 +539,7 @@ namespace Platter.Windows
         protected override void OnMouseLeave(EventArgs e)
         {
             base.OnMouseLeave(e);
-            if (hover != -1 || hoverHeader != Column.None) { hover = -1; hoverRemove = false; hoverHeader = Column.None; Invalidate(); }
+            if (hover != -1 || hoverHeader != Column.None) { hover = -1; hoverRemove = false; hoverTrim = false; hoverHeader = Column.None; Invalidate(); }
         }
 
         protected override void OnMouseDoubleClick(MouseEventArgs e)
@@ -535,7 +548,7 @@ namespace Platter.Windows
             int row = RowAt(e.Y);
             Column c = ColumnAt(e.X);
             if (row >= 0 && (c == Column.Title || c == Column.Artist)) BeginEdit(row, c);
-            else if (row >= 0 && c != Column.Remove) BeginEdit(row, Column.Title);
+            else if (row >= 0 && c != Column.Remove && c != Column.Trim) BeginEdit(row, Column.Title);
         }
 
         protected override void OnMouseWheel(MouseEventArgs e)

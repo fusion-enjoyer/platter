@@ -57,15 +57,34 @@ namespace Platter.Core
             get { return SampleRate == 44100 || SampleRate <= 0 ? Samples : (Samples * 44100 + SampleRate - 1) / SampleRate; }
         }
 
+        /// <summary>CD samples (44.1 kHz frames) cut from the start; the file itself is never changed.</summary>
+        public long TrimStart;
+        /// <summary>CD samples cut from the end.</summary>
+        public long TrimEnd;
+        /// <summary>Fade the last <see cref="Trim.FadeSeconds"/> seconds out to silence.</summary>
+        public bool FadeOut;
+
+        public bool Trimmed
+        {
+            get { return TrimStart > 0 || TrimEnd > 0 || FadeOut; }
+        }
+
+        /// <summary>CD samples that end up on the disc, after trimming.</summary>
+        public long PlayedSamples
+        {
+            get { return Math.Max(0, CdSamples - TrimStart - TrimEnd); }
+        }
+
         /// <summary>Length on disc in sectors (75 per second, 588 samples each); tracks are padded to whole sectors.</summary>
         public long Sectors
         {
-            get { return (CdSamples + 587) / 588; }
+            get { return (PlayedSamples + 587) / 588; }
         }
 
+        /// <summary>Length on disc in whole seconds, after trimming.</summary>
         public int Seconds
         {
-            get { return SampleRate > 0 ? (int)Math.Round((double)Samples / SampleRate) : 0; }
+            get { return (int)Math.Round(PlayedSamples / 44100.0); }
         }
     }
 

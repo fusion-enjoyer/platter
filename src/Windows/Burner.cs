@@ -94,15 +94,19 @@ namespace Platter.Windows
 
                 try
                 {
-                    if (track.CdFormat && track.Container == "wav")
-                    {
-                        WavFile.WriteCanonical(track.Path, track.DataOffset, track.Samples, wav);
-                    }
-                    else if (!Convert(track, wav, folder, log))
+                    string cached = TrimCache.Lookup(track);
+                    if (cached != null) File.Copy(cached, wav, true); // already decoded for the trim panel
+                    else if (!ToCdWav(track, wav, folder, log))
                     {
                         log.AppendLine("Could not convert " + track.FileName);
                         return "decode";
                     }
+                    if (track.Trimmed) Trim.Apply(wav, track.TrimStart, track.TrimEnd, track.FadeOut);
+                }
+                catch (InvalidOperationException ex)
+                {
+                    log.AppendLine(track.FileName + ": " + ex.Message);
+                    return "decode";
                 }
                 catch (IOException ex)
                 {
@@ -118,6 +122,17 @@ namespace Platter.Windows
 
             File.WriteAllText(Path.Combine(folder, "album.cue"), CueSheet.Build(album, options.CdText, options.GapSeconds), Encoding.ASCII);
             return null;
+        }
+
+        /// <summary>Writes one track as a plain 44.1 kHz/16-bit/stereo WAV, untrimmed. Used for burning and for the trim panel.</summary>
+        public static bool ToCdWav(TrackInfo track, string wav, string folder, StringBuilder log)
+        {
+            if (track.CdFormat && track.Container == "wav")
+            {
+                WavFile.WriteCanonical(track.Path, track.DataOffset, track.Samples, wav);
+                return true;
+            }
+            return Convert(track, wav, folder, log);
         }
 
         static bool FlacToWav(string flac, string source, string wav, StringBuilder log)

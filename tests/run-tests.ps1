@@ -229,6 +229,17 @@ public static class TestAudio {
     public static int Peak(short[] s) { int p = 0; foreach (short v in s) p = Math.Max(p, Math.Abs((int)v)); return p; }
     public static int MaxDiff(short[] a, short[] b) { int m = 0; for (int i = 0; i < Math.Min(a.Length, b.Length); i++) m = Math.Max(m, Math.Abs(a[i] - b[i])); return m; }
     public static bool LeftEqualsRight(short[] s) { for (int i = 0; i + 1 < s.Length; i += 2) if (s[i] != s[i + 1]) return false; return true; }
+    // silence, then a tone, then silence, as a plain CD WAV
+    public static void WriteGap(string path, double lead, double tone, double tail) {
+        int a = (int)(44100 * lead), b = (int)(44100 * tone), c = (int)(44100 * tail), n = a + b + c;
+        byte[] data = new byte[n * 4];
+        for (int f = a; f < a + b; f++) { short v = (short)(8000 * Math.Sin(2 * Math.PI * 1000 * f / 44100)); data[4*f] = (byte)v; data[4*f+1] = (byte)(v >> 8); data[4*f+2] = (byte)v; data[4*f+3] = (byte)(v >> 8); }
+        using (var w = new BinaryWriter(File.Create(path))) {
+            w.Write(Encoding.ASCII.GetBytes("RIFF")); w.Write(36 + data.Length); w.Write(Encoding.ASCII.GetBytes("WAVEfmt "));
+            w.Write(16); w.Write((short)1); w.Write((short)2); w.Write(44100); w.Write(176400); w.Write((short)4); w.Write((short)16);
+            w.Write(Encoding.ASCII.GetBytes("data")); w.Write(data.Length); w.Write(data);
+        }
+    }
 }
 '@
     $conv = Join-Path $tmp 'convert'; New-Item -ItemType Directory $conv | Out-Null
@@ -277,6 +288,52 @@ public static class TestAudio {
     [TestAudio]::Write("$conv\r22.aiff", 22050, 1, 8, $false, $true, 2, 500)
     $o = Convert-One 'r22.aiff'
     Check 'AIFF 22 kHz mono 8-bit: length' ($o.Length / 2) 88200
+
+    # --- trimming
+    [TestAudio]::WriteGap("$conv\gap.wav", 2, 3, 4)
+    $wf = [Platter.Core.Waveform]::FromCdWav("$conv\gap.wav")
+    Check 'waveform: length' $wf.Frames (9 * 44100)
+    Check 'waveform: 10 ms blocks' $wf.Peaks.Length 900
+    $s = [long]0; $e = [long]0
+    [Platter.Core.Trim]::FindSilence($wf, [ref]$s, [ref]$e)
+    Check 'silence: start (2 s, minus a 0.05 s margin)' $s (2 * 44100 - 2205)
+    Check 'silence: end (4 s, minus a 0.5 s margin)' $e (4 * 44100 - 22050)
+    $quiet = New-Object Platter.Core.Waveform; $quiet.Frames = 44100; $quiet.Peaks = New-Object float[] 100
+    [Platter.Core.Trim]::FindSilence($quiet, [ref]$s, [ref]$e)
+    Check 'silence: an all-silent track is left alone' "$s $e" '0 0'
+
+    Copy-Item "$conv\gap.wav" "$conv\cut.wav"
+    [Platter.Core.Trim]::Apply("$conv\cut.wav", 44100, 88200, $false)
+    $orig = [TestAudio]::Read16("$conv\gap.wav"); $cut = [TestAudio]::Read16("$conv\cut.wav")
+    Check 'trim: length' ($cut.Length / 2) (9 * 44100 - 44100 - 88200)
+    Check 'trim: kept audio unchanged' "$($cut[2 * 44100]) $($cut[2 * 44100 + 1])" "$($orig[2 * 88200]) $($orig[2 * 88200 + 1])"
+    [TestAudio]::WriteGap("$conv\fade.wav", 0, 5, 0)
+    [Platter.Core.Trim]::Apply("$conv\fade.wav", 0, 0, $true)
+    $fd = [TestAudio]::Read16("$conv\fade.wav")
+    $tailPeak = 0; for ($i = $fd.Length - 200; $i -lt $fd.Length; $i++) { $tailPeak = [math]::Max($tailPeak, [math]::Abs([int]$fd[$i])) }
+    $midPeak = 0; for ($i = 2 * 44100 * 2; $i -lt 2 * 44100 * 2 + 200; $i++) { $midPeak = [math]::Max($midPeak, [math]::Abs([int]$fd[$i])) }
+    Check 'fade: ends near silence' ([bool]($tailPeak -lt 50)) $true
+    Check 'fade: before the last 2 s untouched' ([bool]($midPeak -gt 7900)) $true
+    $refused = $false
+    try { [Platter.Core.Trim]::Apply("$conv\fade.wav", 44100 * 3, 44100 * 3, $false) } catch { $refused = $true }
+    Check 'trim: nothing left is refused' $refused $true
+
+    # the burn preparation applies a track's trim
+    $ta = New-Object Platter.Core.Album
+    [void]$ta.Add([Platter.Core.AlbumScanner]::ScanPaths([string[]]@("$conv\gap.wav")))
+    $ta.Tracks[0].TrimStart = 44100; $ta.Tracks[0].TrimEnd = 3 * 44100
+    $tw = Join-Path $conv 'trim-out'; New-Item -ItemType Directory $tw | Out-Null
+    Check 'prepare: trimmed track ok' ([Platter.Windows.Burner]::Prepare($ta, $tw, (New-Object Platter.Windows.BurnOptions), ([Action[Platter.Windows.BurnProgress]] { param($p) }), (New-Object Text.StringBuilder))) $null
+    Check 'prepare: trimmed length on disc' (((Get-Item "$tw\01.wav").Length - 44) / 4) (5 * 44100)
+    Check 'prepare: album length counts the trim' $ta.TotalSectors (5 * 75)
+
+    $tt = New-Object Platter.Core.TrackInfo; $tt.SampleRate = 44100; $tt.Samples = 44100 * 60; $tt.TrimStart = 44100; $tt.TrimEnd = 44100 * 9
+    Check 'trim: track length on disc' "$($tt.Seconds) $($tt.Sectors) $($tt.Trimmed)" '50 3750 True'
+    Check 'time: format' ([Platter.Core.Trim]::Format([long](44100 * 261.4))) '4:21.4'
+    $p = [long]0
+    Check 'time: parse m:ss.t' "$([Platter.Core.Trim]::TryParse('4:21.4', [ref]$p)) $p" "True $([long][math]::Round(261.4 * 44100))"
+    Check 'time: parse seconds with a comma' "$([Platter.Core.Trim]::TryParse('12,5', [ref]$p)) $p" 'True 551250'
+    Check 'time: reject nonsense' ([Platter.Core.Trim]::TryParse('1:75', [ref]$p)) $false
 
     # compressed formats through Media Foundation: make an M4A from the reference tone with Windows' own encoder
     $m4a = "$conv\tone.m4a"
