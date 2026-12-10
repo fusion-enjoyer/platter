@@ -15,10 +15,24 @@ namespace Platter.Windows
         static readonly Color Green = Color.FromArgb(46, 125, 50);
         static readonly Color Red = Color.FromArgb(183, 28, 28);
         static readonly Color Text1 = Color.FromArgb(60, 62, 68);
-        const int ClosedHeight = 440;
-        const int OpenHeight = 640;
+        const int ClosedHeight = 524;
+        const int OpenHeight = 700;
 
+        // top: the drop box when the list is empty, otherwise name fields + track list + capacity
         readonly DropPanel drop = new DropPanel();
+        readonly Label nameLabel = new Label();
+        readonly TextBox nameBox = new TextBox();
+        readonly Label artistLabel = new Label();
+        readonly TextBox artistBox = new TextBox();
+        readonly TrackList list = new TrackList();
+        readonly Button addButton = new Button();
+        readonly Button sortButton = new Button();
+        readonly Button clearButton = new Button();
+        readonly Label capLabel = new Label();
+        readonly Label capRight = new Label();
+        readonly CapacityBar capBar = new CapacityBar();
+
+        // bottom: drive, disc, status, burn
         readonly Label driveLabel = new Label();
         readonly LinkLabel optionsLink = new LinkLabel();
         readonly ComboBox drives = new ComboBox();
@@ -42,7 +56,7 @@ namespace Platter.Windows
 
         readonly bool dryRun;
         readonly Settings settings;
-        Album album;
+        readonly Album album = new Album();
         DiscStatus disc = new DiscStatus();
         BurnOptions running;
         bool checking;
@@ -73,54 +87,13 @@ namespace Platter.Windows
                 drop.Icon = new Icon(appIcon, 48, 48).ToBitmap();
             }
 
-            drop.SetBounds(24, 24, 352, 160);
-            drop.AllowDrop = true;
-            drop.Click += delegate { ChooseFolder(); };
-            drop.KeyDown += delegate(object s, KeyEventArgs e)
-            {
-                if (e.KeyCode == Keys.Enter || e.KeyCode == Keys.Space) ChooseFolder();
-            };
-
-            driveLabel.ForeColor = Grey;
-            driveLabel.SetBounds(24, 202, 200, 20);
-
-            optionsLink.SetBounds(226, 202, 150, 20);
-            optionsLink.TextAlign = ContentAlignment.TopRight;
-            optionsLink.LinkBehavior = LinkBehavior.HoverUnderline;
-            optionsLink.LinkColor = Grey;
-            optionsLink.ActiveLinkColor = Text1;
-            optionsLink.LinkClicked += delegate { ToggleOptions(); };
-
-            drives.DropDownStyle = ComboBoxStyle.DropDownList;
-            drives.SetBounds(24, 224, 352, 28);
-            drives.SelectedIndexChanged += delegate { RefreshDisc(); };
-
-            discLabel.SetBounds(24, 258, 352, 22);
-            discLabel.ForeColor = Grey;
-
-            status.SetBounds(24, 290, 352, 62);
-            status.ForeColor = Text1;
-
-            bar.SetBounds(24, 338, 352, 8);
-            bar.Maximum = 1000;
-            bar.Visible = false;
-
-            burn.SetBounds(24, 360, 352, 44);
-            burn.FlatStyle = FlatStyle.Flat;
-            burn.FlatAppearance.BorderSize = 0;
-            burn.BackColor = Color.FromArgb(32, 33, 36);
-            burn.ForeColor = Color.White;
-            burn.Font = new Font("Segoe UI", 10.5f, FontStyle.Bold);
-            burn.Cursor = Cursors.Hand;
-            burn.Click += delegate { OnBurn(); };
-
-            note.SetBounds(24, 410, 352, 20);
-            note.ForeColor = Color.FromArgb(140, 142, 148);
-            note.TextAlign = ContentAlignment.MiddleCenter;
-
+            BuildTop();
+            BuildBottom();
             BuildOptions();
 
-            Controls.AddRange(new Control[] { drop, driveLabel, optionsLink, drives, discLabel, status, bar, burn, note, options });
+            Controls.AddRange(new Control[] {
+                drop, nameLabel, nameBox, artistLabel, artistBox, list, addButton, sortButton, clearButton, capLabel, capRight, capBar,
+                driveLabel, optionsLink, drives, discLabel, status, bar, burn, note, options });
 
             FormClosing += delegate(object s, FormClosingEventArgs e)
             {
@@ -134,23 +107,108 @@ namespace Platter.Windows
 
             DragEnter += OnDragEnter;
             DragDrop += OnDragDrop;
-            drop.DragEnter += OnDragEnter;
-            drop.DragDrop += OnDragDrop;
             DragLeave += delegate { SetHot(false); };
-            drop.DragLeave += delegate { SetHot(false); };
             Activated += delegate
             {
                 LoadDrives();
                 if (!checking) RefreshDisc();
             };
-            Shown += delegate { ActiveControl = drop; };
+            Shown += delegate { ActiveControl = album.Tracks.Count > 0 ? (Control)list : drop; };
 
             ApplyTexts();
             LoadDrives();
-            if (!string.IsNullOrEmpty(startFolder) && Directory.Exists(startFolder)) LoadFolder(startFolder);
+            if (!string.IsNullOrEmpty(startFolder) && Directory.Exists(startFolder)) AddPaths(new string[] { startFolder }, 0);
+            else ShowList();
         }
 
-        // ---------- options ----------
+        // ---------- layout ----------
+
+        void BuildTop()
+        {
+            drop.SetBounds(24, 16, 352, 304);
+            drop.AllowDrop = true;
+            drop.Click += delegate { ChooseFolder(); };
+            drop.KeyDown += delegate(object s, KeyEventArgs e)
+            {
+                if (e.KeyCode == Keys.Enter || e.KeyCode == Keys.Space) ChooseFolder();
+            };
+            drop.DragEnter += OnDragEnter;
+            drop.DragDrop += OnDragDrop;
+            drop.DragLeave += delegate { SetHot(false); };
+
+            nameLabel.SetBounds(24, 19, 74, 20);
+            nameBox.SetBounds(100, 16, 276, 24);
+            nameBox.MaxLength = CdText.MaxLength;
+            artistLabel.SetBounds(24, 49, 74, 20);
+            artistBox.SetBounds(100, 46, 276, 24);
+            artistBox.MaxLength = CdText.MaxLength;
+            nameLabel.ForeColor = Grey;
+            artistLabel.ForeColor = Grey;
+            nameBox.TextChanged += delegate { if (!loading) album.Title = nameBox.Text; };
+            artistBox.TextChanged += delegate { if (!loading) album.Artist = artistBox.Text; };
+
+            list.SetBounds(24, 78, 352, 176);
+            list.Changed += delegate { ShowList(); };
+            list.FilesDropped += delegate(string[] paths, int before) { AddPaths(paths, before); };
+
+            addButton.SetBounds(24, 260, 116, 26);
+            sortButton.SetBounds(146, 260, 104, 26);
+            clearButton.SetBounds(256, 260, 120, 26);
+            foreach (Button b in new Button[] { addButton, sortButton, clearButton })
+            {
+                b.FlatStyle = FlatStyle.System;
+                b.Font = new Font("Segoe UI", 9f);
+            }
+            addButton.Click += delegate { ChooseFiles(); };
+            sortButton.Click += delegate { album.SortByName(); ShowList(); };
+            clearButton.Click += delegate { album.Clear(); ShowList(); };
+
+            capLabel.SetBounds(24, 293, 200, 18);
+            capLabel.ForeColor = Text1;
+            capRight.SetBounds(196, 293, 180, 18);
+            capRight.TextAlign = ContentAlignment.TopRight;
+            capBar.SetBounds(24, 314, 352, 6);
+        }
+
+        void BuildBottom()
+        {
+            driveLabel.ForeColor = Grey;
+            driveLabel.SetBounds(24, 334, 200, 20);
+
+            optionsLink.SetBounds(226, 334, 150, 20);
+            optionsLink.TextAlign = ContentAlignment.TopRight;
+            optionsLink.LinkBehavior = LinkBehavior.HoverUnderline;
+            optionsLink.LinkColor = Grey;
+            optionsLink.ActiveLinkColor = Text1;
+            optionsLink.LinkClicked += delegate { ToggleOptions(); };
+
+            drives.DropDownStyle = ComboBoxStyle.DropDownList;
+            drives.SetBounds(24, 356, 352, 26);
+            drives.SelectedIndexChanged += delegate { RefreshDisc(); };
+
+            discLabel.SetBounds(24, 386, 352, 20);
+            discLabel.ForeColor = Grey;
+
+            status.SetBounds(24, 408, 352, 34);
+            status.ForeColor = Text1;
+
+            bar.SetBounds(24, 444, 352, 6);
+            bar.Maximum = 1000;
+            bar.Visible = false;
+
+            burn.SetBounds(24, 456, 352, 40);
+            burn.FlatStyle = FlatStyle.Flat;
+            burn.FlatAppearance.BorderSize = 0;
+            burn.BackColor = Color.FromArgb(32, 33, 36);
+            burn.ForeColor = Color.White;
+            burn.Font = new Font("Segoe UI", 10.5f, FontStyle.Bold);
+            burn.Cursor = Cursors.Hand;
+            burn.Click += delegate { OnBurn(); };
+
+            note.SetBounds(24, 500, 352, 18);
+            note.ForeColor = Color.FromArgb(140, 142, 148);
+            note.TextAlign = ContentAlignment.MiddleCenter;
+        }
 
         void BuildOptions()
         {
@@ -160,16 +218,16 @@ namespace Platter.Windows
                 using (Pen line = new Pen(Color.FromArgb(225, 226, 230))) e.Graphics.DrawLine(line, 24, 0, 376, 0);
             };
 
-            speedLabel.SetBounds(24, 20, 170, 22);
-            speedBox.SetBounds(200, 16, 176, 26);
-            gapLabel.SetBounds(24, 56, 170, 22);
-            gapBox.SetBounds(200, 52, 176, 26);
-            languageLabel.SetBounds(24, 92, 170, 22);
-            languageBox.SetBounds(200, 88, 176, 26);
-            cdTextBox.SetBounds(24, 130, 176, 24);
-            verifyBox.SetBounds(200, 130, 176, 24);
-            testBox.SetBounds(24, 160, 176, 24);
-            ejectBox.SetBounds(200, 160, 176, 24);
+            speedLabel.SetBounds(24, 16, 170, 22);
+            speedBox.SetBounds(200, 12, 176, 26);
+            gapLabel.SetBounds(24, 48, 170, 22);
+            gapBox.SetBounds(200, 44, 176, 26);
+            languageLabel.SetBounds(24, 80, 170, 22);
+            languageBox.SetBounds(200, 76, 176, 26);
+            cdTextBox.SetBounds(24, 114, 176, 24);
+            verifyBox.SetBounds(200, 114, 176, 24);
+            testBox.SetBounds(24, 142, 176, 24);
+            ejectBox.SetBounds(200, 142, 176, 24);
 
             foreach (ComboBox box in new ComboBox[] { speedBox, gapBox, languageBox }) box.DropDownStyle = ComboBoxStyle.DropDownList;
             foreach (Label label in new Label[] { speedLabel, gapLabel, languageLabel }) label.ForeColor = Text1;
@@ -182,7 +240,7 @@ namespace Platter.Windows
             loading = false;
 
             speedBox.SelectedIndexChanged += delegate { if (!loading) { settings.Speed = Settings.Speeds[Math.Max(0, speedBox.SelectedIndex)]; settings.Save(); } };
-            gapBox.SelectedIndexChanged += delegate { if (!loading) { settings.GapSeconds = gapBox.SelectedIndex == 1 ? 2 : 0; settings.Save(); UpdateStatus(); } };
+            gapBox.SelectedIndexChanged += delegate { if (!loading) { settings.GapSeconds = gapBox.SelectedIndex == 1 ? 2 : 0; settings.Save(); UpdateCapacity(); UpdateStatus(); } };
             languageBox.SelectedIndexChanged += delegate
             {
                 if (loading) return;
@@ -216,6 +274,12 @@ namespace Platter.Windows
         void ApplyTexts()
         {
             Text = dryRun ? L.S("Platter (test run)", "Platter (deneme)") : "Platter";
+            nameLabel.Text = L.S("Disc name", "Disk adı");
+            artistLabel.Text = L.S("Artist", "Sanatçı");
+            list.SetHeaders(L.S("Track", "Şarkı"), L.S("Time", "Süre"));
+            addButton.Text = L.S("+ Add files", "+ Dosya ekle");
+            sortButton.Text = L.S("Sort A-Z", "A-Z sırala");
+            clearButton.Text = L.S("Clear list", "Listeyi temizle");
             driveLabel.Text = L.S("Drive", "Sürücü");
             optionsLink.Text = (settings.OptionsOpen ? "▴ " : "▾ ") + L.S("Options", "Seçenekler");
             if (!busy) burn.Text = L.S("Burn", "Yaz");
@@ -236,7 +300,10 @@ namespace Platter.Windows
                  settings.Language == "en" ? 1 : settings.Language == "tr" ? 2 : 0);
             loading = false;
 
-            UpdateDropText();
+            drop.Title = L.S("Drop music here", "Müzikleri buraya bırak");
+            drop.Subtitle = L.S("a folder or single files · or click to choose a folder", "klasör ya da tek tek dosya · ya da tıklayıp klasör seç");
+            drop.Invalidate();
+            UpdateCapacity();
             UpdateStatus();
             if (!checking && !busy) ShowDisc();
         }
@@ -248,7 +315,7 @@ namespace Platter.Windows
             box.SelectedIndex = selected;
         }
 
-        // ---------- folder ----------
+        // ---------- the track list ----------
 
         void SetHot(bool hot)
         {
@@ -268,12 +335,8 @@ namespace Platter.Windows
         void OnDragDrop(object sender, DragEventArgs e)
         {
             SetHot(false);
-            if (busy) return;
             string[] items = e.Data.GetData(DataFormats.FileDrop) as string[];
-            if (items == null || items.Length == 0) return;
-            string first = items[0];
-            string folder = Directory.Exists(first) ? first : Path.GetDirectoryName(first);
-            if (!string.IsNullOrEmpty(folder)) LoadFolder(folder);
+            if (items != null) AddPaths(items, album.Tracks.Count);
         }
 
         void ChooseFolder()
@@ -282,57 +345,106 @@ namespace Platter.Windows
             using (FolderBrowserDialog dialog = new FolderBrowserDialog())
             {
                 dialog.Description = L.S("Choose the folder with your music", "Müziklerin olduğu klasörü seç");
-                if (dialog.ShowDialog(this) == DialogResult.OK) LoadFolder(dialog.SelectedPath);
+                if (dialog.ShowDialog(this) == DialogResult.OK) AddPaths(new string[] { dialog.SelectedPath }, album.Tracks.Count);
             }
         }
 
-        void LoadFolder(string folder)
+        void ChooseFiles()
         {
+            if (busy) return;
+            using (OpenFileDialog dialog = new OpenFileDialog())
+            {
+                dialog.Multiselect = true;
+                dialog.Title = L.S("Add music files", "Müzik dosyası ekle");
+                dialog.Filter = L.S("Audio files", "Ses dosyaları") + " (*.flac; *.wav)|*.flac;*.wav";
+                if (dialog.ShowDialog(this) == DialogResult.OK) AddPaths(dialog.FileNames, album.Tracks.Count);
+            }
+        }
+
+        /// <summary>Adds dropped or chosen files and folders to the list at <paramref name="index"/>.</summary>
+        void AddPaths(string[] paths, int index)
+        {
+            if (busy) return;
+            List<TrackInfo> found;
             try
             {
-                album = AlbumScanner.Scan(folder);
+                found = AlbumScanner.ScanPaths(paths);
             }
             catch (Exception ex)
             {
                 if (!(ex is IOException) && !(ex is UnauthorizedAccessException)) throw;
-                album = null;
-                UpdateDropText();
-                status.Text = L.S("Couldn't read that folder.", "Bu klasör okunamadı.");
+                ShowList();
+                SetStatus(L.S("Couldn't read that folder.", "Bu klasör okunamadı."), Red);
                 return;
             }
-            UpdateDropText();
+
+            int added = album.Add(found, index);
+            ShowList();
+            if (found.Count == 0)
+                SetStatus(L.S("No FLAC or WAV files there.", "Orada FLAC ya da WAV dosyası yok."), Red);
+            else if (added == 0)
+                SetStatus(L.S("Those tracks are already in the list.", "Bu parçalar zaten listede."), Text1);
+            else
+                list.Select(Math.Min(index, album.Tracks.Count - 1));
+        }
+
+        /// <summary>Shows the list (or the drop box when it is empty) and everything that depends on it.</summary>
+        void ShowList()
+        {
+            if (album.Tracks.Count == 0) album.Clear();
+            bool has = album.Tracks.Count > 0;
+            drop.Visible = !has;
+            foreach (Control c in new Control[] { nameLabel, nameBox, artistLabel, artistBox, list, addButton, sortButton, clearButton, capLabel, capRight, capBar })
+                c.Visible = has;
+
+            list.Display(album);
+            loading = true;
+            if (!album.TitleChosen || nameBox.Text != album.Title) nameBox.Text = album.Title;
+            if (!album.ArtistChosen || artistBox.Text != album.Artist) artistBox.Text = album.Artist;
+            loading = false;
+            UpdateCapacity();
             UpdateStatus();
         }
 
-        void UpdateDropText()
+        // Sectors the list needs on the disc: the tracks, the 2 seconds before track 1, and gaps when they are on.
+        long NeededSectors()
         {
-            if (album == null)
+            long gaps = album.Tracks.Count > 1 ? (album.Tracks.Count - 1) * settings.GapSeconds * 75L : 0;
+            return album.TotalSectors + Album.LeadInGap + gaps;
+        }
+
+        long DiscSectors()
+        {
+            return disc.Kind == DiscKind.Blank && disc.FreeSectors > 0 ? disc.FreeSectors : Album.CdSectors;
+        }
+
+        static string Time(long sectors)
+        {
+            long seconds = Math.Abs(sectors) / 75;
+            return seconds / 60 + ":" + (seconds % 60).ToString("00");
+        }
+
+        void UpdateCapacity()
+        {
+            if (album.Tracks.Count == 0) return;
+            long needed = NeededSectors(), room = DiscSectors(), left = room - needed;
+            capLabel.Text = album.Tracks.Count + L.S(" tracks · ", " parça · ") + Time(album.TotalSectors);
+            if (left >= 0)
             {
-                drop.Title = L.S("Drop a music folder here", "Müzik klasörünü buraya bırak");
-                drop.Subtitle = L.S("or click to choose", "ya da tıklayıp seç");
+                capRight.ForeColor = Green;
+                capRight.Text = Time(left) + L.S(" left", " boş kalacak");
             }
             else
             {
-                drop.Title = album.Title;
-                if (album.Tracks.Count == 0)
-                {
-                    drop.Subtitle = L.S("No tracks", "Parça yok");
-                }
-                else
-                {
-                    string counts = album.Tracks.Count + L.S(" tracks · ", " parça · ") + album.Minutes + L.S(" min", " dk");
-                    drop.Subtitle = album.Artist.Length > 0 ? album.Artist + " · " + counts : counts;
-                }
+                capRight.ForeColor = Red;
+                capRight.Text = Time(left) + L.S(" too long", " taşıyor");
             }
-            drop.Invalidate();
+            capBar.SetValue((double)needed / room, left < 0);
         }
 
-        // What is wrong with the album itself; empty when it is fine.
+        // What is wrong with the tracks themselves; empty when they are fine.
         static string Problems(Album a)
         {
-            if (a.Tracks.Count == 0)
-                return L.S("This folder has no FLAC or WAV files.", "Bu klasörde FLAC ya da WAV dosyası yok.");
-
             StringBuilder text = new StringBuilder();
             List<TrackInfo> unreadable = a.Unreadable;
             List<TrackInfo> wrong = a.WrongFormat;
@@ -340,49 +452,41 @@ namespace Platter.Windows
                 text.AppendLine(L.S("Can't read: ", "Okunamıyor: ") + Names(unreadable));
             if (wrong.Count > 0)
                 text.AppendLine(L.S("Not 44.1 kHz / 16-bit stereo: ", "44.1 kHz / 16 bit stereo değil: ") + Names(wrong));
-            if (!a.FitsOnCd)
-                text.AppendLine(L.S("Too long for a CD: ", "CD için çok uzun: ") + a.Minutes + L.S(" min (limit 79).", " dk (sınır 79)."));
+            if (a.Tracks.Count > 99)
+                text.AppendLine(L.S("A CD holds at most 99 tracks.", "Bir CD en fazla 99 parça alır."));
             return text.ToString().TrimEnd();
         }
 
         static string Names(List<TrackInfo> tracks)
         {
             List<string> names = new List<string>();
-            for (int i = 0; i < tracks.Count && i < 3; i++) names.Add(tracks[i].FileName);
+            for (int i = 0; i < tracks.Count && i < 2; i++) names.Add(tracks[i].FileName);
             string text = string.Join(", ", names.ToArray());
-            if (tracks.Count > 3) text += " +" + (tracks.Count - 3);
+            if (tracks.Count > 2) text += " +" + (tracks.Count - 2);
             return text;
         }
 
-        // Sectors the album needs on the disc, including the silence between tracks when gaps are on.
-        long NeededSectors()
+        void SetStatus(string text, Color color)
         {
-            if (album == null) return 0;
-            long gaps = album.Tracks.Count > 1 ? (album.Tracks.Count - 1) * settings.GapSeconds * 75L : 0;
-            return album.TotalSectors + gaps;
+            status.ForeColor = color;
+            status.Text = text;
         }
 
         void UpdateStatus()
         {
             if (busy) return;
-            status.ForeColor = Text1;
-            if (album == null) { status.Text = ""; return; }
+            if (album.Tracks.Count == 0) { SetStatus("", Text1); return; }
 
             string problems = Problems(album);
-            if (problems.Length > 0) { status.Text = problems; return; }
+            if (problems.Length > 0) { SetStatus(problems, Red); return; }
 
-            if (disc.Kind == DiscKind.Blank)
-            {
-                if (NeededSectors() > disc.FreeSectors)
-                    status.Text = L.S("The album needs ", "Albüm ") + (int)Math.Ceiling(NeededSectors() / 4500.0) +
-                                  L.S(" min but the disc holds ", " dk istiyor, disk ") + disc.FreeMinutes + L.S(" min.", " dk alıyor.");
-                else
-                    status.Text = L.S("Ready to burn.", "Yazmaya hazır.");
-            }
+            long left = DiscSectors() - NeededSectors();
+            if (left < 0)
+                SetStatus(L.S("The list is ", "Liste diske ") + Time(left) + L.S(" too long for the disc. Remove a track.", " fazla geliyor. Bir parça çıkar."), Red);
+            else if (disc.Kind == DiscKind.Blank)
+                SetStatus(L.S("Ready to burn.", "Yazmaya hazır."), Text1);
             else
-            {
-                status.Text = L.S("The album is fine. Insert a blank CD-R.", "Albüm uygun. Boş bir CD-R tak.");
-            }
+                SetStatus(L.S("The list is fine. Insert a blank CD-R.", "Liste uygun. Boş bir CD-R tak."), Text1);
         }
 
         // ---------- drive and disc ----------
@@ -424,6 +528,7 @@ namespace Platter.Windows
             {
                 disc = new DiscStatus();
                 discLabel.Text = "";
+                UpdateCapacity();
                 UpdateStatus();
                 return;
             }
@@ -432,7 +537,6 @@ namespace Platter.Windows
             disc = new DiscStatus();
             discLabel.ForeColor = Grey;
             discLabel.Text = L.S("Checking the disc…", "Disk kontrol ediliyor…");
-            UpdateStatus();
 
             ThreadPool.QueueUserWorkItem(delegate
             {
@@ -444,6 +548,7 @@ namespace Platter.Windows
                         checking = false;
                         disc = result;
                         ShowDisc();
+                        UpdateCapacity();
                         UpdateStatus();
                         if (recheck) { recheck = false; RefreshDisc(); }
                     });
@@ -493,29 +598,35 @@ namespace Platter.Windows
         {
             if (busy || checking) return;
             note.Text = "";
-            status.ForeColor = Text1;
-            if (album == null) { status.Text = L.S("Choose a music folder first.", "Önce bir müzik klasörü seç."); return; }
-            if (!album.Ready) { UpdateStatus(); return; }
+            if (album.Tracks.Count == 0) { SetStatus(L.S("Add some music first.", "Önce müzik ekle."), Text1); return; }
+            if (!album.Ready || Problems(album).Length > 0) { UpdateStatus(); return; }
             DriveItem drive = drives.SelectedItem as DriveItem;
             if (drive == null) { discLabel.Text = L.S("No CD drive found", "CD sürücüsü bulunamadı"); return; }
             if (disc.Kind != DiscKind.Blank) { RefreshDisc(); return; }
             if (NeededSectors() > disc.FreeSectors) { UpdateStatus(); return; }
 
+            string name = album.Title.Length > 0 ? "\"" + album.Title + "\" " : "";
             string question = dryRun
-                ? string.Format(L.S("Do a test run of {0} tracks ({1} min) on {2}?\n\nNothing will be written.",
-                                    "{0} parçanın ({1} dk) deneme yazması {2} sürücüsünde yapılsın mı?\n\nDiske hiçbir şey yazılmaz."),
-                                album.Tracks.Count, album.Minutes, drive.Letter)
-                : string.Format(L.S("Burn {0} tracks ({1} min) to {2}?\n\nThis can't be undone.",
-                                    "{0} parça ({1} dk) {2} sürücüsüne yazılsın mı?\n\nBu geri alınamaz."),
-                                album.Tracks.Count, album.Minutes, drive.Letter);
+                ? string.Format(L.S("Do a test run of {0}({1} tracks, {2}) on {3}?\n\nNothing will be written.",
+                                    "{0}({1} parça, {2}) için {3} sürücüsünde deneme yazması yapılsın mı?\n\nDiske hiçbir şey yazılmaz."),
+                                name, album.Tracks.Count, Time(album.TotalSectors), drive.Letter)
+                : string.Format(L.S("Burn {0}({1} tracks, {2}) to {3}?\n\nThis can't be undone.",
+                                    "{0}({1} parça, {2}) {3} sürücüsüne yazılsın mı?\n\nBu geri alınamaz."),
+                                name, album.Tracks.Count, Time(album.TotalSectors), drive.Letter);
             if (MessageBox.Show(this, question, "Platter", MessageBoxButtons.YesNo, MessageBoxIcon.Question, MessageBoxDefaultButton.Button2) != DialogResult.Yes)
                 return;
 
-            StartBurn(album, drive);
+            StartBurn(drive);
         }
 
-        void StartBurn(Album toBurn, DriveItem drive)
+        void StartBurn(DriveItem drive)
         {
+            // Burn a snapshot, so the list can't change underneath the burner.
+            Album snapshot = new Album();
+            snapshot.Add(album.Tracks);
+            snapshot.Title = album.Title;
+            snapshot.Artist = album.Artist;
+
             BurnOptions o = new BurnOptions();
             o.Speed = settings.Speed;
             o.CdText = settings.CdText;
@@ -529,7 +640,7 @@ namespace Platter.Windows
             SetBusy(true, L.S("Preparing tracks…", "Parçalar hazırlanıyor…"), 0);
             ThreadPool.QueueUserWorkItem(delegate
             {
-                BurnResult result = Burner.Run(toBurn, drive, o, delegate(BurnProgress p)
+                BurnResult result = Burner.Run(snapshot, drive, o, delegate(BurnProgress p)
                 {
                     try { BeginInvoke((MethodInvoker)delegate { ShowProgress(p); }); }
                     catch (InvalidOperationException) { }
@@ -569,40 +680,40 @@ namespace Platter.Windows
             SetBusy(false, "", 0);
             if (result.Ok)
             {
-                status.ForeColor = Green;
                 if (dryRun)
-                    status.Text = L.S("Test run finished. Nothing was written.", "Deneme bitti. Diske hiçbir şey yazılmadı.");
+                    SetStatus(L.S("Test run finished. Nothing was written.", "Deneme bitti. Diske hiçbir şey yazılmadı."), Green);
                 else if (result.Verify != null)
-                    status.Text = L.S("Done. The disc matches your files.", "Bitti. Disk dosyalarınla birebir aynı.");
+                    SetStatus(L.S("Done. The disc matches your files.", "Bitti. Disk dosyalarınla birebir aynı."), Green);
                 else
-                    status.Text = L.S("Done. Your CD is ready.", "Bitti. CD'n hazır.");
+                    SetStatus(L.S("Done. Your CD is ready.", "Bitti. CD'n hazır."), Green);
                 note.Text = running != null && running.Eject ? L.S("The tray was opened.", "Sürücü tepsisi açıldı.") : "";
                 RefreshDisc();
                 return;
             }
 
-            status.ForeColor = Red;
+            string text;
             switch (result.Problem)
             {
-                case "tools": status.Text = L.S("CD tools missing. Run tools\\get-tools.ps1.", "CD araçları yok. tools\\get-tools.ps1 çalıştır."); break;
-                case "match": status.Text = L.S("Couldn't identify the drive.", "Sürücü tanınamadı."); break;
-                case "decode": status.Text = L.S("Couldn't prepare the tracks.", "Parçalar hazırlanamadı."); break;
+                case "tools": text = L.S("CD tools missing. Run tools\\get-tools.ps1.", "CD araçları yok. tools\\get-tools.ps1 çalıştır."); break;
+                case "match": text = L.S("Couldn't identify the drive.", "Sürücü tanınamadı."); break;
+                case "decode": text = L.S("Couldn't prepare the tracks.", "Parçalar hazırlanamadı."); break;
                 case "test":
-                    status.Text = L.S("The test run failed, so nothing was written. The disc is still blank.",
-                                      "Deneme yazması başarısız oldu, diske hiçbir şey yazılmadı. Disk hâlâ boş.");
+                    text = L.S("The test run failed, so nothing was written. The disc is still blank.",
+                               "Deneme yazması başarısız oldu, diske hiçbir şey yazılmadı. Disk hâlâ boş.");
                     break;
                 case "verify":
                     if (result.Verify == null)
-                        status.Text = L.S("Burned, but the disc couldn't be read back to check it.", "Yazıldı ama disk kontrol için geri okunamadı.");
+                        text = L.S("Burned, but the disc couldn't be read back to check it.", "Yazıldı ama disk kontrol için geri okunamadı.");
                     else
-                        status.Text = string.Format(L.S("Burned, but {0} sectors don't match your files. The disc may skip.",
-                                                        "Yazıldı ama {0} sektör dosyalarınla uyuşmuyor. Disk takılabilir."),
-                                                    result.Verify.Different + result.Verify.Unreadable);
+                        text = string.Format(L.S("Burned, but {0} sectors don't match your files. The disc may skip.",
+                                                 "Yazıldı ama {0} sektör dosyalarınla uyuşmuyor. Disk takılabilir."),
+                                             result.Verify.Different + result.Verify.Unreadable);
                     break;
-                default: status.Text = L.S("Burning failed. The disc may be unusable.", "Yazma başarısız oldu. Disk kullanılamaz olabilir."); break;
+                default: text = L.S("Burning failed. The disc may be unusable.", "Yazma başarısız oldu. Disk kullanılamaz olabilir."); break;
             }
+            SetStatus(text, Red);
             if (result.Detail.Length > 0)
-                MessageBox.Show(this, status.Text + "\n\n" + result.Detail, "Platter", MessageBoxButtons.OK, MessageBoxIcon.Error);
+                MessageBox.Show(this, text + "\n\n" + result.Detail, "Platter", MessageBoxButtons.OK, MessageBoxIcon.Error);
             RefreshDisc();
         }
 
@@ -610,16 +721,15 @@ namespace Platter.Windows
         void SetBusy(bool on, string text, double fraction)
         {
             busy = on;
-            drop.Enabled = !on;
+            foreach (Control c in new Control[] { drop, nameBox, artistBox, list, addButton, sortButton, clearButton, options })
+                c.Enabled = !on;
             drives.Enabled = !on && drives.Items.Count > 0 && drives.Items[0] is DriveItem;
-            options.Enabled = !on;
             burn.Cursor = on ? Cursors.Default : Cursors.Hand; // stays enabled so it keeps readable; OnBurn ignores clicks while busy
             burn.Text = on ? L.S("Burning…", "Yazılıyor…") : L.S("Burn", "Yaz");
             bar.Visible = on;
             if (on)
             {
-                status.ForeColor = Text1;
-                status.Text = text;
+                SetStatus(text, Text1);
                 bar.Value = Math.Max(0, Math.Min(1000, (int)(fraction * 1000)));
                 note.Text = L.S("Don't unplug the drive or let the computer sleep.", "Sürücüyü çıkarma, bilgisayarı uykuya alma.");
             }

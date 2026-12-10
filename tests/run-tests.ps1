@@ -60,6 +60,40 @@ try {
     Check 'scan: album title falls back to folder' $a.Title 'wavs'
     Check 'scan: title from file name' $a.Tracks[0].Title 'c'
 
+    # --- artist and title from file names
+    function Split-Name([string]$n) { $ar = ''; $ti = ''; [Platter.Core.AlbumScanner]::SplitFileName($n, [ref]$ar, [ref]$ti); "$ar|$ti" }
+    Check 'split: artist - title' (Split-Name 'Duman - Ah.m4a') 'Duman|Ah'
+    Check 'split: number, artist - title' (Split-Name '03. Duman - Bal.flac') 'Duman|Bal'
+    Check 'split: number - title' (Split-Name '07 - Drive You Crazy.wav') '|Drive You Crazy'
+    Check 'split: hyphen inside a word' (Split-Name 'Hyphen-ated Name.wav') '|Hyphen-ated Name'
+
+    # --- building a list from several places
+    $dir1 = Join-Path $tmp 'list1'; $dir2 = Join-Path $tmp 'list2'
+    New-Item -ItemType Directory $dir1, $dir2 | Out-Null
+    New-Wav "$dir1\Duman - Ah.wav" 44100 2 300; New-Wav "$dir1\Duman - Bal.wav" 44100 2 330; New-Wav "$dir2\Other - Song.wav" 44100 2 360
+    Set-Content "$dir1\x.txt" 'x'
+    $al = New-Object Platter.Core.Album
+    Check 'list: add folder' ($al.Add([Platter.Core.AlbumScanner]::ScanPaths([string[]]@($dir1)))) 2
+    Check 'list: artist from file names' $al.Artist 'Duman'
+    Check 'list: title from file name' $al.Tracks[0].Title 'Ah'
+    Check 'list: disc name from folder' $al.Title 'list1'
+    Check 'list: insert single file at 1' ($al.Add([Platter.Core.AlbumScanner]::ScanPaths([string[]]@("$dir2\Other - Song.wav")), 1)) 1
+    Check 'list: order after insert' (($al.Tracks | ForEach-Object Title) -join '|') 'Ah|Song|Bal'
+    Check 'list: mixed artists' $al.Artist 'Various Artists'
+    Check 'list: duplicates skipped' ($al.Add([Platter.Core.AlbumScanner]::ScanPaths([string[]]@($dir1)))) 0
+    $al.Move(0, 2)
+    Check 'list: move first to last' (($al.Tracks | ForEach-Object Title) -join '|') 'Song|Bal|Ah'
+    $al.Remove(1)
+    Check 'list: remove' (($al.Tracks | ForEach-Object Title) -join '|') 'Song|Ah'
+    $al.SortByName()
+    Check 'list: sort by file name' (($al.Tracks | ForEach-Object Title) -join '|') 'Ah|Song'
+    $al.Title = 'My Mix'
+    Check 'list: chosen disc name' "$($al.Title) $($al.TitleChosen) default=$($al.DefaultTitle)" 'My Mix True default=list1'
+    Check 'list: chosen name goes into the cue sheet' (([Platter.Core.CueSheet]::Build($al, $true)) -match 'TITLE "My Mix"') $true
+    $al.Clear()
+    Check 'list: clear' "$($al.Tracks.Count) [$($al.Title)] $($al.TitleChosen)" '0 [] False'
+    Check 'list: folder plus file, other files ignored' ([Platter.Core.AlbumScanner]::ScanPaths([string[]]@($dir2, "$dir1\Duman - Bal.wav", "$dir1\x.txt"))).Count 2
+
     # --- FLAC tags
     $flac = Join-Path $root 'tools\bin\flac.exe'
     if (Test-Path $flac) {

@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.IO;
+using System.Text.RegularExpressions;
 
 namespace Platter.Core
 {
@@ -9,6 +10,8 @@ namespace Platter.Core
     {
         public string Path;
         public string FileName;
+        /// <summary>Name of the folder the file is in.</summary>
+        public string FolderName = "";
         public int SampleRate;
         public int Channels;
         public int BitsPerSample;
@@ -16,10 +19,14 @@ namespace Platter.Core
         public bool Readable;
         /// <summary>For WAV files: where the audio data starts in the file.</summary>
         public long DataOffset;
-        /// <summary>From the tags, or from the file name when the file has no title.</summary>
+        /// <summary>From the tags, else from the file name. The user may change it.</summary>
         public string Title = "";
-        /// <summary>Empty when the file has no artist tag.</summary>
+        /// <summary>From the tags, else from an "Artist - Title" file name; empty when unknown.</summary>
         public string Artist = "";
+        /// <summary>The file's ALBUM tag, if any.</summary>
+        public string AlbumTag = "";
+        /// <summary>The file's ALBUMARTIST tag, if any.</summary>
+        public string AlbumArtistTag = "";
 
         public bool CdFormat
         {
@@ -31,32 +38,79 @@ namespace Platter.Core
         {
             get { return (Samples + 587) / 588; }
         }
+
+        public int Seconds
+        {
+            get { return SampleRate > 0 ? (int)Math.Round((double)Samples / SampleRate) : 0; }
+        }
     }
 
-    /// <summary>A folder of tracks, in disc order.</summary>
+    /// <summary>The tracks to burn, in disc order, plus the disc's name and artist.</summary>
     public class Album
     {
         /// <summary>Usable sectors on an 80-minute CD-R.</summary>
         public const long CdSectors = 359844;
+        /// <summary>The 2-second silence every audio CD starts with, before track 1.</summary>
+        public const long LeadInGap = 150;
 
         public string Folder;
-        /// <summary>The folder's name.</summary>
-        public string Name;
-        /// <summary>The ALBUM tag of the first track, or the folder name.</summary>
-        public string Title;
-        /// <summary>ALBUMARTIST, else the artist all tracks share, else "Various Artists".</summary>
-        public string Artist = "";
+        /// <summary>The folder's name when the album came from one folder.</summary>
+        public string Name = "";
         public List<TrackInfo> Tracks = new List<TrackInfo>();
+
+        string titleOverride;
+        string artistOverride;
+
+        /// <summary>The disc name: set by the user, else the ALBUM tag of the first track that has one, else the first folder's name.</summary>
+        public string Title
+        {
+            get { return titleOverride ?? DefaultTitle; }
+            set { titleOverride = value; }
+        }
+
+        /// <summary>The disc artist: set by the user, else ALBUMARTIST, else the artist all tracks share, else "Various Artists".</summary>
+        public string Artist
+        {
+            get { return artistOverride ?? DefaultArtist; }
+            set { artistOverride = value; }
+        }
+
+        /// <summary>True once the user typed a disc name; the automatic name no longer follows the tracks.</summary>
+        public bool TitleChosen
+        {
+            get { return titleOverride != null; }
+        }
+
+        public bool ArtistChosen
+        {
+            get { return artistOverride != null; }
+        }
+
+        public string DefaultTitle
+        {
+            get
+            {
+                foreach (TrackInfo t in Tracks) if (t.AlbumTag.Length > 0) return t.AlbumTag;
+                if (Tracks.Count > 0 && Tracks[0].FolderName.Length > 0) return Tracks[0].FolderName;
+                return Name;
+            }
+        }
+
+        public string DefaultArtist
+        {
+            get
+            {
+                foreach (TrackInfo t in Tracks) if (t.AlbumArtistTag.Length > 0) return t.AlbumArtistTag;
+                return CommonArtist(Tracks);
+            }
+        }
 
         public long TotalSectors
         {
             get
             {
                 long total = 0;
-                foreach (TrackInfo t in Tracks)
-                {
-                    total += t.Sectors;
-                }
+                foreach (TrackInfo t in Tracks) total += t.Sectors;
                 return total;
             }
         }
@@ -68,7 +122,7 @@ namespace Platter.Core
 
         public bool FitsOnCd
         {
-            get { return TotalSectors <= CdSectors; }
+            get { return TotalSectors + LeadInGap <= CdSectors; }
         }
 
         public List<TrackInfo> Unreadable
@@ -83,63 +137,70 @@ namespace Platter.Core
 
         public bool Ready
         {
-            get { return Tracks.Count > 0 && Unreadable.Count == 0 && WrongFormat.Count == 0 && FitsOnCd; }
-        }
-    }
-
-    public static class AlbumScanner
-    {
-        /// <summary>Reads the FLAC and WAV files directly inside the folder; subfolders are ignored.</summary>
-        public static Album Scan(string folder)
-        {
-            Album album = new Album();
-            album.Folder = folder;
-            album.Name = new DirectoryInfo(folder).Name;
-
-            List<string> files = new List<string>();
-            foreach (string file in Directory.GetFiles(folder))
-            {
-                string ext = System.IO.Path.GetExtension(file).ToLowerInvariant();
-                if (ext == ".flac" || ext == ".wav")
-                {
-                    files.Add(file);
-                }
-            }
-            files.Sort(new NaturalComparer());
-
-            string albumTag = "";
-            string albumArtistTag = "";
-            foreach (string file in files)
-            {
-                TrackInfo track = new TrackInfo();
-                track.Path = file;
-                track.FileName = System.IO.Path.GetFileName(file);
-                track.Readable = AudioHeader.Read(track);
-                track.Title = TitleFromFileName(track.FileName);
-
-                if (track.Readable && file.EndsWith(".flac", StringComparison.OrdinalIgnoreCase))
-                {
-                    Dictionary<string, string> tags = FlacTags.Read(file);
-                    string value;
-                    if (tags.TryGetValue("TITLE", out value) && value.Length > 0) track.Title = value;
-                    if (tags.TryGetValue("ARTIST", out value)) track.Artist = value;
-                    if (albumTag.Length == 0 && tags.TryGetValue("ALBUM", out value)) albumTag = value;
-                    if (albumArtistTag.Length == 0 && tags.TryGetValue("ALBUMARTIST", out value)) albumArtistTag = value;
-                }
-                album.Tracks.Add(track);
-            }
-
-            album.Title = albumTag.Length > 0 ? albumTag : album.Name;
-            album.Artist = albumArtistTag.Length > 0 ? albumArtistTag : CommonArtist(album.Tracks);
-            return album;
+            get { return Tracks.Count > 0 && Tracks.Count <= 99 && Unreadable.Count == 0 && WrongFormat.Count == 0 && FitsOnCd; }
         }
 
-        /// <summary>"01. Moon Over The Castle.flac" becomes "Moon Over The Castle".</summary>
-        public static string TitleFromFileName(string fileName)
+        /// <summary>Appends tracks, skipping files that are already in the list. Returns how many were added.</summary>
+        public int Add(IEnumerable<TrackInfo> tracks)
         {
-            string name = System.IO.Path.GetFileNameWithoutExtension(fileName);
-            string stripped = System.Text.RegularExpressions.Regex.Replace(name, @"^\s*\d+\s*[-._)\]]*\s*", "").Trim();
-            return stripped.Length > 0 ? stripped : name.Trim();
+            return Add(tracks, Tracks.Count);
+        }
+
+        /// <summary>Inserts tracks at <paramref name="index"/>, skipping files that are already in the list. Returns how many were added.</summary>
+        public int Add(IEnumerable<TrackInfo> tracks, int index)
+        {
+            index = Math.Max(0, Math.Min(Tracks.Count, index));
+            int added = 0;
+            foreach (TrackInfo t in tracks)
+            {
+                TrackInfo current = t;
+                bool known = Tracks.Exists(delegate(TrackInfo x) { return string.Equals(x.Path, current.Path, StringComparison.OrdinalIgnoreCase); });
+                if (known) continue;
+                Tracks.Insert(index + added, current);
+                added++;
+            }
+            return added;
+        }
+
+        public void Remove(int index)
+        {
+            if (index >= 0 && index < Tracks.Count) Tracks.RemoveAt(index);
+        }
+
+        /// <summary>Moves the track at <paramref name="from"/> so that it ends up at position <paramref name="to"/>.</summary>
+        public void Move(int from, int to)
+        {
+            if (from < 0 || from >= Tracks.Count) return;
+            to = Math.Max(0, Math.Min(Tracks.Count - 1, to));
+            if (from == to) return;
+            TrackInfo t = Tracks[from];
+            Tracks.RemoveAt(from);
+            Tracks.Insert(to, t);
+        }
+
+        /// <summary>Sorts by file name the way people do (2 before 10).</summary>
+        public void SortByName()
+        {
+            NaturalComparer names = new NaturalComparer();
+            List<TrackInfo> sorted = new List<TrackInfo>(Tracks);
+            // a stable sort, so equal names keep their order
+            for (int i = 1; i < sorted.Count; i++)
+            {
+                TrackInfo key = sorted[i];
+                int j = i - 1;
+                while (j >= 0 && names.Compare(sorted[j].FileName, key.FileName) > 0) { sorted[j + 1] = sorted[j]; j--; }
+                sorted[j + 1] = key;
+            }
+            Tracks = sorted;
+        }
+
+        public void Clear()
+        {
+            Tracks.Clear();
+            titleOverride = null;
+            artistOverride = null;
+            Name = "";
+            Folder = null;
         }
 
         static string CommonArtist(List<TrackInfo> tracks)
@@ -152,6 +213,109 @@ namespace Platter.Core
                 else if (!common.Equals(t.Artist, StringComparison.OrdinalIgnoreCase)) return "Various Artists";
             }
             return common ?? "";
+        }
+    }
+
+    public static class AlbumScanner
+    {
+        static readonly string[] Extensions = { ".flac", ".wav" };
+
+        /// <summary>Reads the FLAC and WAV files directly inside the folder; subfolders are ignored.</summary>
+        public static Album Scan(string folder)
+        {
+            Album album = new Album();
+            album.Folder = folder;
+            album.Name = new DirectoryInfo(folder).Name;
+            album.Add(ScanPaths(new string[] { folder }));
+            return album;
+        }
+
+        /// <summary>
+        /// Reads dropped or chosen items: a folder adds its audio files sorted by name, a file adds itself,
+        /// anything else is ignored. Order follows the order of <paramref name="paths"/>.
+        /// </summary>
+        public static List<TrackInfo> ScanPaths(IEnumerable<string> paths)
+        {
+            List<TrackInfo> tracks = new List<TrackInfo>();
+            foreach (string path in paths)
+            {
+                if (Directory.Exists(path))
+                {
+                    List<string> files = new List<string>();
+                    foreach (string file in Directory.GetFiles(path)) if (IsAudio(file)) files.Add(file);
+                    files.Sort(new NaturalComparer());
+                    foreach (string file in files) tracks.Add(ScanFile(file));
+                }
+                else if (File.Exists(path) && IsAudio(path))
+                {
+                    tracks.Add(ScanFile(path));
+                }
+            }
+            return tracks;
+        }
+
+        public static bool IsAudio(string path)
+        {
+            string ext = System.IO.Path.GetExtension(path).ToLowerInvariant();
+            return Array.IndexOf(Extensions, ext) >= 0;
+        }
+
+        public static TrackInfo ScanFile(string file)
+        {
+            TrackInfo track = new TrackInfo();
+            track.Path = file;
+            track.FileName = System.IO.Path.GetFileName(file);
+            DirectoryInfo dir = new FileInfo(file).Directory;
+            track.FolderName = dir != null ? dir.Name : "";
+            track.Readable = AudioHeader.Read(track);
+
+            string artist, title;
+            SplitFileName(track.FileName, out artist, out title);
+            track.Title = title;
+
+            string tagTitle = "", tagArtist = "";
+            if (track.Readable && file.EndsWith(".flac", StringComparison.OrdinalIgnoreCase))
+            {
+                Dictionary<string, string> tags = FlacTags.Read(file);
+                string value;
+                if (tags.TryGetValue("TITLE", out value)) tagTitle = value;
+                if (tags.TryGetValue("ARTIST", out value)) tagArtist = value;
+                if (tags.TryGetValue("ALBUM", out value)) track.AlbumTag = value;
+                if (tags.TryGetValue("ALBUMARTIST", out value)) track.AlbumArtistTag = value;
+            }
+
+            if (tagTitle.Length > 0) track.Title = tagTitle;
+            if (tagArtist.Length > 0) track.Artist = tagArtist;
+            else if (tagTitle.Length == 0) track.Artist = artist; // only trust the file name when the tags say nothing
+            return track;
+        }
+
+        /// <summary>"01. Moon Over The Castle.flac" becomes "Moon Over The Castle".</summary>
+        public static string TitleFromFileName(string fileName)
+        {
+            string artist, title;
+            SplitFileName(fileName, out artist, out title);
+            return artist.Length > 0 ? artist + " - " + title : title;
+        }
+
+        /// <summary>
+        /// Splits a file name into artist and title: a leading track number is dropped, and
+        /// "Artist - Title" is split at the first " - ". Without such a separator the artist is empty.
+        /// </summary>
+        public static void SplitFileName(string fileName, out string artist, out string title)
+        {
+            string name = System.IO.Path.GetFileNameWithoutExtension(fileName).Trim();
+            string stripped = Regex.Replace(name, @"^\s*\d+\s*[-._)\]]*\s*", "").Trim();
+            if (stripped.Length == 0) stripped = name;
+
+            artist = "";
+            title = stripped;
+            int dash = stripped.IndexOf(" - ", StringComparison.Ordinal);
+            if (dash > 0 && dash + 3 < stripped.Length)
+            {
+                artist = stripped.Substring(0, dash).Trim();
+                title = stripped.Substring(dash + 3).Trim();
+            }
         }
     }
 

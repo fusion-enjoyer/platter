@@ -1,3 +1,4 @@
+using System;
 using System.Drawing;
 using System.Drawing.Drawing2D;
 using System.Windows.Forms;
@@ -42,7 +43,7 @@ namespace Platter.Windows
                 }
             }
 
-            int top = 22;
+            int top = Math.Max(22, (Height - (Icon != null ? 104 : 50)) / 2); // centre the content vertically
             if (Icon != null)
             {
                 g.DrawImage(Icon, (Width - 44) / 2, top, 44, 44);
