@@ -58,6 +58,7 @@ namespace Platter.Windows
         readonly Toggle testBox = new Toggle();
         readonly Label ejectLabel = new Label();
         readonly Toggle ejectBox = new Toggle();
+        readonly RoundButton shortcutsButton = new RoundButton();
         readonly Dictionary<Control, InfoIcon> infos = new Dictionary<Control, InfoIcon>();
         readonly ToolTip tips = new ToolTip();
 
@@ -93,6 +94,12 @@ namespace Platter.Windows
             AutoScaleMode = AutoScaleMode.Dpi;
             ClientSize = new Size(settings.OptionsOpen ? MainWidth + OptionsWidth : MainWidth, WindowHeight);
             AllowDrop = true;
+            KeyPreview = true;
+            KeyDown += delegate(object s, KeyEventArgs e)
+            {
+                if (e.KeyCode == Keys.F1) { ShowShortcuts(); e.Handled = true; }
+                else if (e.Control && e.KeyCode == Keys.O && !busy) { ChooseFiles(); e.Handled = true; }
+            };
 
             tips.AutoPopDelay = 20000;
             tips.InitialDelay = 300;
@@ -115,6 +122,7 @@ namespace Platter.Windows
             trimPanel.Applied += delegate { ShowList(); CloseTrim(); };
             trimPanel.CloseRequested += delegate { CloseTrim(); };
             trimPanel.Reverted += delegate { ShowList(); };
+            trimPanel.ShortcutsRequested += delegate { ShowShortcuts(); };
             list.TrimRequested += delegate(int index) { OpenTrim(index); };
             FormClosed += delegate { TrimCache.Clear(); };
 
@@ -300,7 +308,10 @@ namespace Platter.Windows
 
             options.Controls.AddRange(new Control[] {
                 optionsTitle, closeOptions, speedLabel, speedBox, gapLabel, gapBox, languageLabel, languageBox, themeLabel, themeBox,
-                cdTextLabel, cdTextBox, verifyLabel, verifyBox, testLabel, testBox, ejectLabel, ejectBox });
+                cdTextLabel, cdTextBox, verifyLabel, verifyBox, testLabel, testBox, ejectLabel, ejectBox, shortcutsButton });
+            shortcutsButton.SetBounds(24, 466, 252, 30);
+            shortcutsButton.Font = new Font("Segoe UI", 9f);
+            shortcutsButton.Click += delegate { ShowShortcuts(); };
         }
 
         void ToggleOptions()
@@ -319,6 +330,11 @@ namespace Platter.Windows
             ClientSize = new Size(which.Length > 0 ? MainWidth + OptionsWidth : MainWidth, WindowHeight);
             gear.Pressed = which == "options";
             gear.Invalidate();
+        }
+
+        void ShowShortcuts()
+        {
+            using (ShortcutsWindow window = new ShortcutsWindow(T)) window.ShowDialog(this);
         }
 
         void OpenTrim(int index)
@@ -441,7 +457,7 @@ namespace Platter.Windows
             drop.Invalidate();
             list.SetTheme(t);
             capBar.SetTheme(t);
-            foreach (Widget w in new Widget[] { drives, card, gear, closeOptions, speedBox, gapBox, languageBox, themeBox, cdTextBox, verifyBox, testBox, ejectBox })
+            foreach (Widget w in new Widget[] { shortcutsButton, drives, card, gear, closeOptions, speedBox, gapBox, languageBox, themeBox, cdTextBox, verifyBox, testBox, ejectBox })
                 w.SetTheme(t);
             gear.Pressed = settings.OptionsOpen;
             foreach (InfoIcon icon in infos.Values) icon.SetTheme(t);
@@ -471,6 +487,7 @@ namespace Platter.Windows
             if (!busy) burn.Text = L.S("Burn", "Yaz");
 
             optionsTitle.Text = L.S("Options", "Seçenekler");
+            shortcutsButton.Text = L.S("Keyboard and mouse shortcuts  (F1)", "Klavye ve fare kısayolları  (F1)");
             speedLabel.Text = L.S("Disc write speed", "Diske yazma hızı");
             gapLabel.Text = L.S("Pause between tracks", "Parçalar arası geçiş süresi");
             languageLabel.Text = L.S("App language", "Uygulama dili");

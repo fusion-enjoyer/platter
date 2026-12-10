@@ -224,6 +224,7 @@ namespace Platter.Windows
     {
         readonly Label title = new Label();
         readonly IconButton close = new IconButton();
+        readonly IconButton keys = new IconButton();
         readonly Label subtitle = new Label();
         readonly WaveView wave = new WaveView();
         readonly Label zero = new Label(), full = new Label();
@@ -249,6 +250,7 @@ namespace Platter.Windows
         public event EventHandler CloseRequested;
         /// <summary>Raised when Reset removed the track's cut; the panel stays open.</summary>
         public event EventHandler Reverted;
+        public event EventHandler ShortcutsRequested;
 
         public TrimPanel(ToolTip sharedTips)
         {
@@ -260,6 +262,11 @@ namespace Platter.Windows
             close.GlyphSize = 9f;
             close.Outlined = false;
             close.Click += delegate { TrimCache.Stop(); if (CloseRequested != null) CloseRequested(this, EventArgs.Empty); };
+            keys.SetBounds(218, 16, 28, 28);
+            keys.Glyph = "\uE765"; // keyboard
+            keys.GlyphSize = 11f;
+            keys.Outlined = false;
+            keys.Click += delegate { if (ShortcutsRequested != null) ShortcutsRequested(this, EventArgs.Empty); };
             subtitle.SetBounds(24, 44, 252, 20);
 
             wave.SetBounds(24, 72, 252, 96);
@@ -326,7 +333,7 @@ namespace Platter.Windows
             apply.Font = new Font("Segoe UI", 10f, FontStyle.Bold);
             apply.Click += delegate { Apply(); };
 
-            Controls.AddRange(new Control[] { title, close, subtitle, wave, zero, full, startLabel, endLabel, startField, endField,
+            Controls.AddRange(new Control[] { title, close, keys, subtitle, wave, zero, full, startLabel, endLabel, startField, endField,
                                               playStart, playEnd, findSilence, reset, fadeLabel, fadeBox, fadeInfo, result, apply });
             Paint += delegate(object s, PaintEventArgs e)
             {
@@ -343,7 +350,7 @@ namespace Platter.Windows
             BackColor = t.Back;
             foreach (Label l in new Label[] { title, fadeLabel, result }) l.ForeColor = t.Text;
             foreach (Label l in new Label[] { subtitle, zero, full, startLabel, endLabel }) l.ForeColor = t.Muted;
-            foreach (Widget w in new Widget[] { close, wave, startField, endField, playStart, playEnd, findSilence, reset, fadeBox, apply }) w.SetTheme(t);
+            foreach (Widget w in new Widget[] { close, keys, wave, startField, endField, playStart, playEnd, findSilence, reset, fadeBox, apply }) w.SetTheme(t);
             fadeInfo.SetTheme(t);
             Invalidate(true);
         }
@@ -365,6 +372,7 @@ namespace Platter.Windows
             fadeInfo.Location = new Point(fadeLabel.Left + TextRenderer.MeasureText(fadeLabel.Text, fadeLabel.Font).Width + 2, fadeLabel.Top + 3);
             tips.SetToolTip(fadeInfo, fadeText);
             tips.SetToolTip(fadeLabel, fadeText);
+            tips.SetToolTip(keys, L.S("Shortcuts (F1)", "Kısayollar (F1)"));
             tips.SetToolTip(findSilence, L.S("Moves the handles to where the sound starts and ends.", "Tutamakları sesin başladığı ve bittiği yere koyar."));
             tips.SetToolTip(wave, L.S("Drag the orange handles; the dimmed parts are cut and your file is not changed. Scroll to zoom, Shift+scroll to move, double-click to see the whole track.", "Turuncu tutamakları sürükle; soluk kısımlar kesilir, dosyan değişmez. Tekerlekle yakınlaştır, Shift+tekerlekle kaydır, çift tıklayınca şarkının tamamını gör."));
             if (track != null) ShowHeader();
