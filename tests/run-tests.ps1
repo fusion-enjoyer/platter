@@ -91,6 +91,19 @@ try {
     Check 'list: remove' (($al.Tracks | ForEach-Object Title) -join '|') 'Song|Ah'
     $al.SortByName()
     Check 'list: sort by file name' (($al.Tracks | ForEach-Object Title) -join '|') 'Ah|Song'
+    $al.SortBy('title', $true)
+    Check 'list: sort by title, descending' (($al.Tracks | ForEach-Object Title) -join '|') 'Song|Ah'
+    $al.SortBy('artist', $false)
+    Check 'list: sort by artist' (($al.Tracks | ForEach-Object Artist) -join '|') 'Band|Other'
+    $al.SortBy('time', $true)
+    Check 'list: sort by time keeps equal lengths in place' (($al.Tracks | ForEach-Object Title) -join '|') 'Ah|Song'
+    $tr = New-Object Platter.Core.Album
+    foreach ($n in @('Zeytin', [string]::Concat([char]0xD6, 'yle'), 'Opera', 'yle')) { $x = New-Object Platter.Core.TrackInfo; $x.Title = $n; $x.Path = $n; [void]$tr.Add([Platter.Core.TrackInfo[]]@($x)) }
+    $culture = [Threading.Thread]::CurrentThread.CurrentCulture
+    [Threading.Thread]::CurrentThread.CurrentCulture = [Globalization.CultureInfo]::GetCultureInfo('tr-TR')
+    $tr.SortBy('title', $false)
+    [Threading.Thread]::CurrentThread.CurrentCulture = $culture
+    Check 'list: Turkish letters sort in Turkish order' (($tr.Tracks | ForEach-Object Title) -join '|') ([string]::Concat('Opera|', [char]0xD6, 'yle|yle|Zeytin'))
     $al.Title = 'My Mix'
     Check 'list: chosen disc name' "$($al.Title) $($al.TitleChosen) default=$($al.DefaultTitle)" 'My Mix True default=list1'
     Check 'list: chosen name goes into the cue sheet' (([Platter.Core.CueSheet]::Build($al, $true)) -match 'TITLE "My Mix"') $true

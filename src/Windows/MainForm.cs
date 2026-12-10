@@ -18,18 +18,19 @@ namespace Platter.Windows
         // top: the drop box when the list is empty, otherwise name fields + track list + capacity
         readonly DropPanel drop = new DropPanel();
         readonly Label nameLabel = new Label();
-        readonly TextBox nameBox = new TextBox();
+        readonly TextField nameField = new TextField();
+        TextBox nameBox { get { return nameField.Box; } }
         readonly TrackList list = new TrackList();
-        readonly Button addButton = new Button();
-        readonly Button sortButton = new Button();
-        readonly Button clearButton = new Button();
+        readonly RoundButton addButton = new RoundButton();
+        readonly RoundButton sortButton = new RoundButton();
+        readonly RoundButton clearButton = new RoundButton();
         readonly CapacityBar capBar = new CapacityBar();
 
         // bottom: drive, one status card, burn + options
         readonly Label driveLabel = new Label();
         readonly Picker drives = new Picker();
         readonly StatusCard card = new StatusCard();
-        readonly Button burn = new Button();
+        readonly RoundButton burn = new RoundButton();
         readonly IconButton gear = new IconButton();
         // Not shown: they hold the disc line, the status line and the small note; RefreshCard turns them into the card.
         readonly Label discLabel = new Label();
@@ -107,7 +108,7 @@ namespace Platter.Windows
             BuildOptions();
 
             Controls.AddRange(new Control[] {
-                drop, nameLabel, nameBox, list, addButton, sortButton, clearButton, capBar,
+                drop, nameLabel, nameField, list, addButton, sortButton, clearButton, capBar,
                 driveLabel, drives, card, burn, gear, options });
             foreach (Label holder in new Label[] { discLabel, status, note })
             {
@@ -159,19 +160,21 @@ namespace Platter.Windows
             drop.DragLeave += delegate { SetHot(false); };
 
             nameLabel.SetBounds(24, 19, 100, 20);
-            nameBox.SetBounds(126, 16, 250, 24);
+            nameField.SetBounds(126, 13, 250, 30);
             nameBox.MaxLength = CdText.MaxLength;
             nameBox.TextChanged += delegate { if (!loading) album.Title = nameBox.Text; };
 
             list.SetBounds(24, 48, 352, 206);
             list.Changed += delegate { ShowList(); };
             list.FilesDropped += delegate(string[] paths, int before) { AddPaths(paths, before); };
+            list.SortRequested += delegate(string key, bool descending) { album.SortBy(key, descending); ShowList(); };
 
-            addButton.SetBounds(24, 260, 116, 26);
-            sortButton.SetBounds(146, 260, 104, 26);
-            clearButton.SetBounds(256, 260, 120, 26);
+            addButton.SetBounds(24, 260, 116, 28);
+            foreach (RoundButton b in new RoundButton[] { addButton, sortButton, clearButton }) b.Font = new Font("Segoe UI", 9f);
+            sortButton.SetBounds(146, 260, 104, 28);
+            clearButton.SetBounds(256, 260, 120, 28);
             addButton.Click += delegate { ChooseFiles(); };
-            sortButton.Click += delegate { album.SortByName(); ShowList(); };
+            sortButton.Click += delegate { album.SortByName(); list.ClearSort(); ShowList(); };
             clearButton.Click += delegate { album.Clear(); ShowList(); };
 
             capBar.SetBounds(24, 294, 352, 26);
@@ -189,8 +192,7 @@ namespace Platter.Windows
             card.ActionClicked += delegate { InstallTools(); };
 
             burn.SetBounds(24, 456, 304, 40);
-            burn.FlatStyle = FlatStyle.Flat;
-            burn.FlatAppearance.BorderSize = 0;
+            burn.Primary = true;
             burn.Font = new Font("Segoe UI", 10.5f, FontStyle.Bold);
             burn.Cursor = Cursors.Hand;
             burn.Click += delegate { OnBurn(); };
@@ -339,23 +341,8 @@ namespace Platter.Windows
                 l.ForeColor = t.Muted;
             foreach (Label l in new Label[] { optionsTitle, speedLabel, gapLabel, languageLabel, themeLabel, cdTextLabel, verifyLabel, testLabel, ejectLabel })
                 l.ForeColor = t.Text;
-            nameBox.BorderStyle = BorderStyle.FixedSingle;
-            nameBox.BackColor = t.Surface;
-            nameBox.ForeColor = t.Text;
-            foreach (Button b in new Button[] { addButton, sortButton, clearButton })
-            {
-                b.FlatStyle = FlatStyle.Flat;
-                b.FlatAppearance.BorderColor = t.Border;
-                b.FlatAppearance.MouseOverBackColor = t.Hover;
-                b.FlatAppearance.MouseDownBackColor = t.Border;
-                b.BackColor = t.Back;
-                b.ForeColor = t.Text;
-                b.Font = new Font("Segoe UI", 9f);
-                b.Cursor = Cursors.Hand;
-            }
-            burn.BackColor = t.Primary;
-            burn.ForeColor = t.PrimaryText;
-            burn.FlatAppearance.MouseOverBackColor = t.Dark ? Color.White : Color.FromArgb(60, 61, 66);
+            foreach (Widget w in new Widget[] { nameField, addButton, sortButton, clearButton, burn })
+                w.SetTheme(t);
             drop.Theme = t;
             drop.Invalidate();
             list.SetTheme(t);

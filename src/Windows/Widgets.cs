@@ -469,3 +469,98 @@ namespace Platter.Windows
         }
     }
 }
+
+namespace Platter.Windows
+{
+    /// <summary>A rounded push button: Primary is the filled Burn button, the others are outlined.</summary>
+    public class RoundButton : Widget
+    {
+        public bool Primary;
+        bool down;
+
+        public RoundButton()
+        {
+            SetStyle(ControlStyles.Selectable, true);
+            TabStop = true;
+        }
+
+        protected override void OnTextChanged(EventArgs e) { base.OnTextChanged(e); Invalidate(); }
+        protected override void OnMouseDown(MouseEventArgs e) { base.OnMouseDown(e); down = true; Invalidate(); }
+        protected override void OnMouseUp(MouseEventArgs e) { base.OnMouseUp(e); down = false; Invalidate(); }
+
+        protected override void OnKeyDown(KeyEventArgs e)
+        {
+            base.OnKeyDown(e);
+            if (e.KeyCode == Keys.Space || e.KeyCode == Keys.Enter) OnClick(EventArgs.Empty);
+        }
+
+        protected override void OnPaint(PaintEventArgs e)
+        {
+            Graphics g = e.Graphics;
+            ClearBack(g);
+            RectangleF r = new RectangleF(0.5f, 0.5f, Width - 1.5f, Height - 1.5f);
+            Color text;
+            using (GraphicsPath p = Draw.Rounded(r, Draw.Radius))
+            {
+                if (Primary)
+                {
+                    Color fill = theme.Primary;
+                    if (hot || down) fill = theme.Dark ? Color.White : Color.FromArgb(60, 61, 66);
+                    using (SolidBrush b = new SolidBrush(fill)) g.FillPath(b, p);
+                    text = theme.PrimaryText;
+                }
+                else
+                {
+                    using (SolidBrush b = new SolidBrush(down ? theme.Border : hot ? theme.Hover : theme.Back)) g.FillPath(b, p);
+                    using (Pen pen = new Pen(Focused ? theme.Muted : theme.Border)) g.DrawPath(pen, p);
+                    text = Enabled ? theme.Text : theme.Faint;
+                }
+                if (Focused && Primary)
+                    using (Pen pen = new Pen(theme.Accent, 1.5f)) g.DrawPath(pen, p);
+            }
+            Draw.Text(g, Text, Font, text, new Rectangle(0, 0, Width, Height), TextFormatFlags.HorizontalCenter);
+        }
+    }
+
+    /// <summary>A single-line text box inside a rounded border.</summary>
+    public class TextField : Widget
+    {
+        public readonly TextBox Box = new TextBox();
+
+        public TextField()
+        {
+            Cursor = Cursors.IBeam;
+            Box.BorderStyle = BorderStyle.None;
+            Controls.Add(Box);
+            Box.GotFocus += delegate { Invalidate(); };
+            Box.LostFocus += delegate { Invalidate(); };
+        }
+
+        public override void SetTheme(Theme value)
+        {
+            base.SetTheme(value);
+            Box.BackColor = theme.Surface;
+            Box.ForeColor = theme.Text;
+        }
+
+        protected override void OnClick(EventArgs e) { base.OnClick(e); Box.Focus(); }
+
+        protected override void OnLayout(LayoutEventArgs e)
+        {
+            base.OnLayout(e);
+            Box.Font = Font;
+            Box.SetBounds(9, (Height - Box.PreferredHeight) / 2 + 1, Width - 18, Box.PreferredHeight);
+        }
+
+        protected override void OnPaint(PaintEventArgs e)
+        {
+            Graphics g = e.Graphics;
+            ClearBack(g);
+            using (GraphicsPath p = Draw.Rounded(new RectangleF(0.5f, 0.5f, Width - 1.5f, Height - 1.5f), Draw.Radius))
+            {
+                using (SolidBrush b = new SolidBrush(theme.Surface)) g.FillPath(b, p);
+                using (Pen pen = new Pen(Box.Focused ? theme.Muted : hot ? theme.Faint : theme.Border)) g.DrawPath(pen, p);
+            }
+        }
+    }
+}

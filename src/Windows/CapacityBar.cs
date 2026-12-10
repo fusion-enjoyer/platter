@@ -73,8 +73,13 @@ namespace Platter.Windows
                                       flags | TextFormatFlags.EndEllipsis);
             }
 
-            using (SolidBrush track = new SolidBrush(theme.Track)) g.FillRectangle(track, 0, barTop, Width, 6);
-            using (SolidBrush fill = new SolidBrush(FillColor)) g.FillRectangle(fill, 0, barTop, (int)(Width * fraction), 6);
+            g.SmoothingMode = System.Drawing.Drawing2D.SmoothingMode.AntiAlias;
+            using (System.Drawing.Drawing2D.GraphicsPath p = Draw.Rounded(new RectangleF(0, barTop, Width - 0.5f, 6), 3))
+            using (SolidBrush track = new SolidBrush(theme.Track)) g.FillPath(track, p);
+            float w = (float)(Width * fraction);
+            if (w >= 6)
+                using (System.Drawing.Drawing2D.GraphicsPath p = Draw.Rounded(new RectangleF(0, barTop, w - 0.5f, 6), 3))
+                using (SolidBrush fill = new SolidBrush(FillColor)) g.FillPath(fill, p);
         }
     }
 }

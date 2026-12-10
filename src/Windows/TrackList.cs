@@ -237,22 +237,22 @@ namespace Platter.Windows
         protected override void OnPaint(PaintEventArgs e)
         {
             Graphics g = e.Graphics;
-            g.Clear(theme.Surface);
+            g.Clear(Parent != null ? Parent.BackColor : theme.Back);
             g.TextRenderingHint = System.Drawing.Text.TextRenderingHint.ClearTypeGridFit;
             int number, title, titleW, artist, artistW, time, remove;
             Columns(out number, out title, out titleW, out artist, out artistW, out time, out remove);
 
+            using (GraphicsPath outline = Draw.Rounded(new RectangleF(0.5f, 0.5f, Width - 1.5f, Height - 1.5f), Draw.Radius))
             using (Font small = new Font(Font.FontFamily, Font.Size - 0.5f))
             {
-                // header
-                DrawText(g, "#", small, theme.Faint, new Rectangle(number, 0, 26, headerHeight), true);
-                DrawText(g, titleHeader, small, theme.Faint, new Rectangle(title + 6, 0, titleW - 8, headerHeight), false);
-                DrawText(g, artistHeader, small, theme.Faint, new Rectangle(artist + 6, 0, artistW - 8, headerHeight), false);
-                DrawText(g, timeHeader, small, theme.Faint, new Rectangle(time, 0, 40, headerHeight), true);
-                using (Pen line = new Pen(theme.Border)) g.DrawLine(line, 1, headerHeight, Width - 2, headerHeight);
+                g.SmoothingMode = SmoothingMode.AntiAlias;
+                using (SolidBrush fill = new SolidBrush(theme.Surface)) g.FillPath(fill, outline);
+                g.SmoothingMode = SmoothingMode.Default;
 
-                Rectangle view = new Rectangle(1, headerHeight + 1, Width - 2, ViewHeight);
-                g.SetClip(view);
+                // rows first; fills are clipped to the rounded box and the area under the header
+                Region clip = new Region(outline);
+                clip.Intersect(new Rectangle(1, headerHeight + 1, Width - 2, ViewHeight));
+                g.Clip = clip;
                 if (album != null)
                 {
                     for (int i = 0; i < album.Tracks.Count; i++)
@@ -260,11 +260,64 @@ namespace Platter.Windows
                     if (gapSlot >= 0) DrawGap(g, gapSlot);
                     if (dragIndex >= 0) DrawRow(g, dragIndex, small, number, title, titleW, artist, artistW, time, remove, true);
                 }
+
+                // the header is painted last, over anything a scrolled row drew there (text ignores the clip)
+                g.Clip = new Region(outline);
+                using (SolidBrush fill = new SolidBrush(theme.Surface)) g.FillRectangle(fill, 0, 0, Width, headerHeight + 1);
                 g.ResetClip();
+                DrawText(g, "#", small, theme.Faint, new Rectangle(number, 0, 26, headerHeight), true);
+                DrawText(g, titleHeader + Arrow(Column.Title), small, HeaderColor(Column.Title), new Rectangle(title + 6, 0, titleW - 8, headerHeight), false);
+                DrawText(g, artistHeader + Arrow(Column.Artist), small, HeaderColor(Column.Artist), new Rectangle(artist + 6, 0, artistW - 8, headerHeight), false);
+                DrawText(g, Arrow(Column.Time).Trim() + (sortColumn == Column.Time ? " " : "") + timeHeader, small, HeaderColor(Column.Time), new Rectangle(time - 14, 0, 54, headerHeight), true);
+                using (Pen line = new Pen(theme.Border)) g.DrawLine(line, 1, headerHeight, Width - 2, headerHeight);
             }
 
             if (HasScrollbar) DrawScrollbar(g);
-            using (Pen border = new Pen(Focused ? theme.Faint : theme.Border)) g.DrawRectangle(border, 0, 0, Width - 1, Height - 1);
+            g.SmoothingMode = SmoothingMode.AntiAlias;
+            using (GraphicsPath outline = Draw.Rounded(new RectangleF(0.5f, 0.5f, Width - 1.5f, Height - 1.5f), Draw.Radius))
+            using (Pen border = new Pen(Focused ? theme.Faint : theme.Border)) g.DrawPath(border, outline);
+            g.SmoothingMode = SmoothingMode.Default;
+        }
+
+        // ---------- sorting by a column header ----------
+
+        Column sortColumn = Column.None;
+        bool sortDescending;
+        Column hoverHeader = Column.None;
+
+        /// <summary>Raised when a column header is clicked: "title", "artist" or "time", and whether descending.</summary>
+        public event Action<string, bool> SortRequested;
+
+        /// <summary>Forgets the sort arrow, for when the order was changed some other way.</summary>
+        public void ClearSort()
+        {
+            sortColumn = Column.None;
+            Invalidate();
+        }
+
+        string Arrow(Column c)
+        {
+            return sortColumn == c ? (sortDescending ? "  ▾" : "  ▴") : "";
+        }
+
+        Color HeaderColor(Column c)
+        {
+            if (sortColumn == c) return theme.Text;
+            return hoverHeader == c ? theme.Muted : theme.Faint;
+        }
+
+        static bool Sortable(Column c)
+        {
+            return c == Column.Title || c == Column.Artist || c == Column.Time;
+        }
+
+        void SortBy(Column c)
+        {
+            sortDescending = sortColumn == c && !sortDescending;
+            sortColumn = c;
+            if (SortRequested != null)
+                SortRequested(c == Column.Title ? "title" : c == Column.Artist ? "artist" : "time", sortDescending);
+            Invalidate();
         }
 
         void DrawRow(Graphics g, int i, Font small, int number, int title, int titleW, int artist, int artistW, int time, int remove, bool floating)
@@ -368,6 +421,12 @@ namespace Platter.Windows
                 Invalidate();
                 return;
             }
+            if (e.Y <= headerHeight)
+            {
+                Column c = ColumnAt(e.X);
+                if (Sortable(c) && Count > 1) SortBy(c);
+                return;
+            }
             int i = RowAt(e.Y);
             if (i < 0) return;
             selected = i;
@@ -406,6 +465,17 @@ namespace Platter.Windows
                 return;
             }
 
+            Column header = e.Y <= headerHeight && Sortable(ColumnAt(e.X)) ? ColumnAt(e.X) : Column.None;
+            if (header != hoverHeader)
+            {
+                hoverHeader = header;
+                Cursor = header != Column.None ? Cursors.Hand : Cursors.Default;
+                tip.SetToolTip(this, header != Column.None ? L.S("Sort by this column; click again to reverse", "Bu sütuna göre sırala; tekrar tıklayınca tersine çevirir") : "");
+                Invalidate();
+                if (header != Column.None) return;
+            }
+            if (header != Column.None) return;
+
             int row = RowAt(e.Y);
             bool remove = row >= 0 && ColumnAt(e.X) == Column.Remove;
             if (row != hover || remove != hoverRemove)
@@ -437,6 +507,7 @@ namespace Platter.Windows
                 if (to != from)
                 {
                     album.Move(from, to);
+                    sortColumn = Column.None; // a hand-made order has no sort arrow
                     selected = to;
                     RaiseChanged();
                 }
@@ -455,7 +526,7 @@ namespace Platter.Windows
         protected override void OnMouseLeave(EventArgs e)
         {
             base.OnMouseLeave(e);
-            if (hover != -1) { hover = -1; hoverRemove = false; Invalidate(); }
+            if (hover != -1 || hoverHeader != Column.None) { hover = -1; hoverRemove = false; hoverHeader = Column.None; Invalidate(); }
         }
 
         protected override void OnMouseDoubleClick(MouseEventArgs e)
@@ -495,6 +566,7 @@ namespace Platter.Windows
                 if (to >= 0 && to < Count)
                 {
                     album.Move(selected, to);
+                    sortColumn = Column.None;
                     selected = to;
                     EnsureVisible(to);
                     RaiseChanged();

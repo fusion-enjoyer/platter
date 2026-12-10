@@ -219,6 +219,40 @@ namespace Platter.Core
             Tracks = sorted;
         }
 
+        /// <summary>
+        /// Sorts by "title", "artist" (then title) or "time". Text is compared the way the current language orders
+        /// letters, ignoring case; equal items keep their order.
+        /// </summary>
+        public void SortBy(string key, bool descending)
+        {
+            StringComparer text = StringComparer.CurrentCultureIgnoreCase;
+            Comparison<TrackInfo> compare;
+            if (key == "artist")
+                compare = delegate(TrackInfo a, TrackInfo b)
+                {
+                    int c = text.Compare(a.Artist, b.Artist);
+                    return c != 0 ? c : text.Compare(a.Title, b.Title);
+                };
+            else if (key == "time")
+                compare = delegate(TrackInfo a, TrackInfo b) { return a.Sectors.CompareTo(b.Sectors); };
+            else
+                compare = delegate(TrackInfo a, TrackInfo b) { return text.Compare(a.Title, b.Title); };
+
+            List<TrackInfo> sorted = new List<TrackInfo>(Tracks);
+            for (int i = 1; i < sorted.Count; i++) // insertion sort: stable
+            {
+                TrackInfo current = sorted[i];
+                int j = i - 1;
+                while (j >= 0 && (descending ? compare(sorted[j], current) < 0 : compare(sorted[j], current) > 0))
+                {
+                    sorted[j + 1] = sorted[j];
+                    j--;
+                }
+                sorted[j + 1] = current;
+            }
+            Tracks = sorted;
+        }
+
         public void Clear()
         {
             Tracks.Clear();
