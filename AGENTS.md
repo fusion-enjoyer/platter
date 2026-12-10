@@ -69,6 +69,7 @@ src/Windows/
   Burner.cs       prepare, optional laser-off test pass, burn, verify, eject; BuildArguments is the single place that defines the command line
   RawCd.cs        read-only drive access: TOC, raw audio sectors, eject (DeviceIoControl)
   TrimPanel.cs    the trim column: WaveView (peaks + RMS waveform, two handles, wheel zoom, Shift+wheel pan), start/end fields, play, find silence, fade, apply; Reset clears the track at once
+  ShortcutsWindow.cs  the F1 list of keyboard and mouse shortcuts; add a line there when you add a shortcut
   TrimCache.cs    decoded CD WAVs of tracks opened for trimming (temp folder per session, reused by the burn) and playback of short stretches
   Settings.cs     options saved in %APPDATA%\Platter\settings.ini
   ToolInstaller.cs  in-app download of cdrecord into %LOCALAPPDATA%\Platter\tools; same URL and SHA-256 as tools/get-tools.ps1, change both together
