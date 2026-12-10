@@ -196,8 +196,15 @@ public static class TestAudio {
         for (int i = 0; i < s.Length; i++) s[i] = (short)(b[44 + 2 * i] | (b[45 + 2 * i] << 8));
         return s;
     }
+    // Sign changes with hysteresis, so low-level noise (silence at the start of an AAC file) is not counted.
     public static int ZeroCrossings(short[] s, int channel) {
-        int n = 0; for (int i = 2 + channel; i < s.Length; i += 2) if ((s[i - 2] < 0) != (s[i] < 0)) n++; return n;
+        const int t = 1000; int n = 0, side = 0;
+        for (int i = channel; i < s.Length; i += 2) {
+            int now = s[i] > t ? 1 : s[i] < -t ? -1 : 0;
+            if (now != 0 && side != 0 && now != side) n++;
+            if (now != 0) side = now;
+        }
+        return n;
     }
     public static int Peak(short[] s) { int p = 0; foreach (short v in s) p = Math.Max(p, Math.Abs((int)v)); return p; }
     public static int MaxDiff(short[] a, short[] b) { int m = 0; for (int i = 0; i < Math.Min(a.Length, b.Length); i++) m = Math.Max(m, Math.Abs(a[i] - b[i])); return m; }
@@ -279,7 +286,7 @@ public static class TestAudio {
         Check 'm4a: decoded' ([bool]($o -ne $null -and $o.Length -gt 0)) $true
         if ($o) {
             $zc = [TestAudio]::ZeroCrossings($o, 0)
-            Check 'm4a: 1 kHz tone survives AAC' ([bool]($zc -ge 3900 -and $zc -le 4100)) $true
+            Check "m4a: 1 kHz tone survives AAC (crossings $zc)" ([bool]($zc -ge 3900 -and $zc -le 4100)) $true
         }
     }
     else { Write-Host 'SKIP  M4A tests (Media Foundation or its AAC encoder is not available here)' -ForegroundColor Yellow }
