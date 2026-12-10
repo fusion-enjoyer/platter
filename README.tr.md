@@ -10,7 +10,7 @@ Platter, bir albüm klasörünü ses CD'sine yazmak için yapılmış küçük v
 
 ## İndir
 
-`Platter.exe` dosyasını [son sürüm sayfasından](https://github.com/fusion-enjoyer/platter/releases/latest) indir ve çift tıkla; kurulum yok. İlk açılışta sürücü listesinin yanındaki **İndir**'e tıkla: Platter kullandığı iki CD aracını (`flac` ve `cdrecord`, yaklaşık 6 MB) resmî kaynaklarından indirir, sabit özetlerle kontrol eder ve `%LOCALAPPDATA%\Platter\tools` içinde tutar.
+`Platter.exe` dosyasını [son sürüm sayfasından](https://github.com/fusion-enjoyer/platter/releases/latest) indir ve çift tıkla; kurulum yok. İlk açılışta sürücü listesinin yanındaki **İndir**'e tıkla: Platter diski yazan programı (`cdrecord`, yaklaşık 4 MB) resmî kaynağından indirir, sabit bir özetle kontrol eder ve `%LOCALAPPDATA%\Platter\tools` içinde tutar.
 
 Platter dijital olarak imzalı değil, bu yüzden Windows "bilinmeyen yayıncı" uyarısı verebilir: **Ek bilgi → Yine de çalıştır**'ı seç. Her sürümde indirdiğin dosyayı karşılaştırabileceğin bir `Platter.exe.sha256` dosyası da var.
 
@@ -50,7 +50,7 @@ Sürücü listesinin üstündeki **Seçenekler**'e tıkla; sağda bir sütun ola
 
 | Format | Okuyan | Notlar |
 |---|---|---|
-| FLAC, WAV, AIFF | Platter'ın kendisi (FLAC için resmî `flac` aracı) | Her yaygın örnekleme hızı, 8-32 bit, monodan 7.1'e |
+| FLAC, WAV, AIFF | Platter'ın kendisi; FLAC'ı Windows çözer (bit bit aynı) | Her yaygın örnekleme hızı, 8-32 bit, monodan 7.1'e |
 | MP3, M4A/AAC, ALAC, WMA | Windows (Media Foundation) | Windows 10 ve 11'de yerleşik. Windows "N" sürümlerinde Microsoft'un Media Feature Pack'i gerekir |
 | OGG Vorbis, Opus | Microsoft Store'daki "Web Media Extensions" kuruluysa Windows | Kurulu değilse Platter dosyayı okuyamadığını söyler |
 
@@ -65,7 +65,7 @@ Her şey yazmadan önce CD sesine (44.1 kHz, 16 bit, stereo) çevrilir. MP3 ya d
 5. Tek bir onaydan sonra dosyaları çözer ve CD sesine çevirir (44.1 kHz, 16 bit, stereo: örnekleme hızı pencereli sinc filtresiyle değiştirilir, 16 bite inerken dither eklenir; zaten CD kalitesindeki dosyalar bit bit aynen kopyalanır), CD-Text içeren bir cue dosyası yazar ve diski disc-at-once kipinde yazar; bu kip diski kapatır, böylece her yerde çalar.
 6. Doğrulama açıksa her ses sektörünü geri okur, sürücünün okuma kaymasını bulur ve diski dosyalarla bayt bayt karşılaştırır.
 
-Yazma işini [cdrtools](https://cdrtools.sourceforge.net/)'un `cdrecord` aracı, FLAC çözmeyi [Xiph FLAC](https://xiph.org/flac/) araçları yapar. İkisi de bu depoda bulunmaz; `tools/get-tools.ps1` onları resmî kaynaklarından indirir ve SHA-256 özetlerini kontrol eder.
+Yazma işini [cdrtools](https://cdrtools.sourceforge.net/)'un `cdrecord` aracı yapar; bu araç Platter'a gömülü değildir, uygulama onu indirir (bkz. İndir), geliştirme için de `tools/get-tools.ps1` getirir; ikisi de sabit bir SHA-256 özetiyle kontrol eder. FLAC'ı ve sıkıştırılmış formatları Windows'un kendisi çözer.
 
 Ses CD'si megabayt değil dakika tutar: çalar sabit hızda sıkıştırılmamış ses ister (saniyede yaklaşık 176 KB). Bu yüzden 80 dakikalık bir CD-R, dosyaların ne kadar küçük olursa olsun 80 dakika alır.
 
@@ -83,7 +83,7 @@ powershell -File tools\build.ps1
 powershell -File tests\run-tests.ps1
 ```
 
-- `get-tools.ps1`, geliştirme için `flac` ve `cdrecord`'u `tools\bin` klasörüne indirir (uygulama da kendisi indirebilir).
+- `get-tools.ps1`, geliştirme için `cdrecord`'u (ve yalnızca testlerde FLAC dosyası üretmek için kullanılan `flac`'ı) `tools\bin` klasörüne indirir.
 - `build.ps1`, `dist\Platter.exe` dosyasını üretir (yaklaşık 75 KB). `dist` içinden çalıştır; araçları `tools\bin` içinde bulur.
 - `run-tests.ps1`, programı derler ve yapay sesle testleri çalıştırır; sürücüne dokunmaz.
 

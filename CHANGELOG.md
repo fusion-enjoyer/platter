@@ -9,7 +9,8 @@ All notable changes are listed here. The format follows [Keep a Changelog](https
 First public release.
 
 ### Added
-- In-app download of the CD tools (flac, cdrecord) into `%LOCALAPPDATA%\Platter\tools`, checked against pinned SHA-256 checksums.
+- In-app download of cdrecord into `%LOCALAPPDATA%\Platter\tools`, checked against a pinned SHA-256 checksum.
+- FLAC is decoded by Windows (Media Foundation), bit for bit for 16-bit files, so the flac tool is no longer needed to burn.
 - Version information in `Platter.exe`; a release workflow that builds, tests and publishes on a `v*` tag.
 
 - Windows window: drop a music folder or click to choose one; Turkish and English interface.

@@ -66,7 +66,7 @@ src/Windows/
   Burner.cs       prepare, optional laser-off test pass, burn, verify, eject; BuildArguments is the single place that defines the command line
   RawCd.cs        read-only drive access: TOC, raw audio sectors, eject (DeviceIoControl)
   Settings.cs     options saved in %APPDATA%\Platter\settings.ini
-  ToolInstaller.cs  in-app download of flac + cdrecord into %LOCALAPPDATA%\Platter\tools; same URLs and SHA-256 as tools/get-tools.ps1, change both together
+  ToolInstaller.cs  in-app download of cdrecord into %LOCALAPPDATA%\Platter\tools; same URL and SHA-256 as tools/get-tools.ps1, change both together
   AssemblyInfo.cs   version number; keep it equal to the release tag
   MfAudio.cs      Media Foundation source reader (decode to float) and Windows property store (tags); registered into Codecs at startup
   Strings.cs      L.S(english, turkish) language switch; L.Percent for "41%" vs "%41"
@@ -109,7 +109,7 @@ These save hours; trust them unless you re-verify.
   One `FILE` per track with `INDEX 01 00:00:00` gives gapless playback. Titles must pass through `CdText.Clean` (no double quotes, ASCII only).
 - `cdrecord -dummy` simulates the whole burn with the laser off; use it to validate a cue sheet before spending a disc. It takes about as long as a real burn.
 - `flac.exe` needs `libFLAC.dll` in the same folder (`get-tools.ps1` copies it). A machine that happens to have FLAC on its PATH hides this; CI, which is clean, does not. Test tool changes with winget/PATH entries removed.
-- FLAC to WAV: `flac -d -s -f -o 01.wav input.flac`. Only CD-format FLAC goes straight to the burn folder this way; anything else is decoded first and then run through `CdConverter`.
+- FLAC is decoded by Media Foundation like the compressed formats; 16-bit lossless sources (FLAC, ALAC) are requested as 16-bit PCM so they pass bit for bit (a test checks this). The `flac` tool is only a fallback on machines that have it, and the tests use it to create FLAC files.
 - Media Foundation: `MFCreateSourceReaderFromURL`, ask for `MFAudioFormat_Float` without setting rate or channels so the decoder keeps the file's own format; `CdConverter` resamples. Duration comes from `MF_PD_DURATION` (100 ns units). It may be missing on Windows N editions and server images; `MfAudio.Start()` reports that and the tests skip the M4A part.
 - Tags for MP3/M4A/WMA come from the Windows property system (`System.Title`, `System.Music.Artist`, `System.Music.AlbumTitle`, `System.Music.AlbumArtist`); several artists arrive as a string vector.
 - Read-back verification works by raw-reading audio sectors (`IOCTL_CDROM_RAW_READ`, `0x2403E`, track mode 2) and comparing with the decoded audio; on the reference drive the read offset was 0. `cdda2wav` misreports the track count on these discs and `readcd -c2scan` hung, so do not rely on them.
