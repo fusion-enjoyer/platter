@@ -16,6 +16,7 @@ A tiny desktop tool that burns a folder of FLAC/WAV files to a standard audio CD
 | 4 | Options (speed, CD-Text on/off, verify, test run, gap, eject, language), settings file, read-back verification, screenshots | done; 2 s gaps (PREGAP) not yet burned on a real disc |
 | 5 | Track list (requested by the maintainer): drop single files or folders and every drop adds to the list, drag to reorder, remove, rename tracks, editable disc name and artist, "Artist - Title" file names split, space-left bar | done; dragging, renaming and the file dialog not yet tried by hand |
 | 6 | More input formats (requested by the maintainer): AIFF and float/24-bit/any-rate WAV and FLAC in Core; MP3, M4A/AAC, ALAC, WMA, OGG/Opus through Windows Media Foundation; conversion to 44.1 kHz/16-bit/stereo with resampling and dither | done; tested with synthetic audio and real M4A files |
+| - | Track trimming (requested by the maintainer): per-track trim panel with waveform, fade-out; "Trim silence" for the whole list when it does not fit | done; dragging handles and listening not yet tried by hand |
 | 7 | Linux front end over the same Core (plug a decoder such as ffmpeg into `Codecs`) | next |
 
 ## Hard constraints
@@ -52,6 +53,7 @@ src/Core/
   CdConverter.cs  IPcmSink that writes CD audio: windowed-sinc resampler (Kaiser), mono/surround folding, TPDF dither; 16-bit 44.1 kHz passes bit for bit
   Codecs.cs       hooks the platform fills for formats Core can't read (Probe, Decode, Extensions)
   Verifier.cs     compares a disc with the burned WAVs through a SectorReader delegate; finds the read offset (nearest match to 0)
+  Trim.cs         Waveform (10 ms peaks of a CD WAV), silence detection with margins, cutting and the 2 s fade-out, m:ss.t time format
   Disc.cs         DiscStatus, and parsers for cdrecord -minfo / -scanbus output
 src/Windows/
   Program.cs      entry point (DPI aware)
@@ -66,6 +68,8 @@ src/Windows/
   Tools.cs        finds/runs helper tools (also via PLATTER_TOOLS env var), DiscCheck (scanbus + minfo)
   Burner.cs       prepare, optional laser-off test pass, burn, verify, eject; BuildArguments is the single place that defines the command line
   RawCd.cs        read-only drive access: TOC, raw audio sectors, eject (DeviceIoControl)
+  TrimPanel.cs    the trim column: WaveView (waveform with two handles), start/end fields, play, find silence, fade, apply
+  TrimCache.cs    decoded CD WAVs of tracks opened for trimming (temp folder per session, reused by the burn) and playback of short stretches
   Settings.cs     options saved in %APPDATA%\Platter\settings.ini
   ToolInstaller.cs  in-app download of cdrecord into %LOCALAPPDATA%\Platter\tools; same URL and SHA-256 as tools/get-tools.ps1, change both together
   AssemblyInfo.cs   version number; keep it equal to the release tag
