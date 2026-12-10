@@ -1,10 +1,14 @@
 # Builds Platter and checks the Core logic with synthetic audio. Nothing is written outside the temp folder.
 # FLAC tag tests need tools\bin\flac.exe (run tools\get-tools.ps1 first); they are skipped without it.
-# Usage: powershell -File tests\run-tests.ps1      Exit code 0 = all passed.
+# Usage: powershell -File tests\run-tests.ps1 [-OutDir folder]      Exit code 0 = all passed.
+# -OutDir builds somewhere else, for when dist\Platter.exe is open and locked.
+param([string]$OutDir)
 $ErrorActionPreference = 'Stop'
 $root = Split-Path $PSScriptRoot -Parent
-& (Join-Path $root 'tools\build.ps1') | Out-Host
-[void][Reflection.Assembly]::LoadFrom((Join-Path $root 'dist\Platter.exe'))
+if (-not $OutDir) { $OutDir = Join-Path $root 'dist' }
+& (Join-Path $root 'tools\build.ps1') -OutDir $OutDir | Out-Host
+[void][Reflection.Assembly]::LoadFrom((Join-Path $OutDir 'Platter.exe'))
+[Platter.Windows.MfAudio]::Register()
 
 $script:failed = 0
 $script:passed = 0
@@ -54,7 +58,7 @@ try {
     Check 'scan: track count (txt ignored)' $a.Tracks.Count 4
     Check 'scan: order' (($a.Tracks | ForEach-Object FileName) -join '|') '1 c.wav|2 a.wav|10 b.wav|broken.flac'
     Check 'scan: sectors of 3 s at 44.1 kHz' $a.Tracks[0].Sectors 225
-    Check 'scan: 48 kHz is wrong format' $a.WrongFormat.Count 1
+    Check 'scan: 48 kHz is accepted, to be converted' "$($a.WrongFormat.Count) $($a.Tracks[1].Supported) $($a.Tracks[1].CdFormat)" '0 True False'
     Check 'scan: broken file unreadable' $a.Unreadable.Count 1
     Check 'scan: not ready' $a.Ready $false
     Check 'scan: album title falls back to folder' $a.Title 'wavs'
@@ -146,6 +150,139 @@ try {
         Check 'flac: different artists -> Various Artists' ([Platter.Core.AlbumScanner]::Scan($album)).Artist 'Various Artists'
     }
     else { Write-Host 'SKIP  FLAC tag tests (tools\bin\flac.exe not found)' -ForegroundColor Yellow }
+
+    # --- converting other formats to CD audio
+    Add-Type -TypeDefinition @'
+using System; using System.IO; using System.Text;
+public static class TestAudio {
+    // A sine tone; bits 8/16/24/32 integer, or 32 float when isFloat. Little-endian WAV, or big-endian AIFF when aiff.
+    public static void Write(string path, int rate, int channels, int bits, bool isFloat, bool aiff, double seconds, double freq) {
+        int frames = (int)(rate * seconds), size = bits / 8;
+        byte[] data = new byte[frames * channels * size];
+        for (int f = 0; f < frames; f++) {
+            double s = 0.25 * Math.Sin(2 * Math.PI * freq * f / rate);
+            for (int c = 0; c < channels; c++) {
+                int at = (f * channels + c) * size;
+                if (isFloat) { byte[] b = BitConverter.GetBytes((float)s); if (aiff) Array.Reverse(b); Array.Copy(b, 0, data, at, 4); continue; }
+                long v = (long)Math.Round(s * (1L << (bits - 1)));
+                for (int i = 0; i < size; i++) data[at + (aiff ? size - 1 - i : i)] = (byte)(v >> (8 * i));
+                if (bits == 8 && !aiff) data[at] = (byte)(v + 128);
+            }
+        }
+        using (var w = new BinaryWriter(File.Create(path))) {
+            if (!aiff) {
+                w.Write(Encoding.ASCII.GetBytes("RIFF")); w.Write(36 + data.Length); w.Write(Encoding.ASCII.GetBytes("WAVEfmt "));
+                w.Write(16); w.Write((short)(isFloat ? 3 : 1)); w.Write((short)channels); w.Write(rate); w.Write(rate * channels * size);
+                w.Write((short)(channels * size)); w.Write((short)bits); w.Write(Encoding.ASCII.GetBytes("data")); w.Write(data.Length); w.Write(data);
+            } else {
+                w.Write(Encoding.ASCII.GetBytes("FORM")); BE(w, 4 + 26 + 16 + data.Length); w.Write(Encoding.ASCII.GetBytes("AIFF"));
+                w.Write(Encoding.ASCII.GetBytes("COMM")); BE(w, 18); BE16(w, channels); BE(w, frames); BE16(w, bits); w.Write(Extended(rate));
+                w.Write(Encoding.ASCII.GetBytes("SSND")); BE(w, 8 + data.Length); BE(w, 0); BE(w, 0); w.Write(data);
+            }
+        }
+    }
+    static void BE(BinaryWriter w, int v) { w.Write(new byte[] { (byte)(v >> 24), (byte)(v >> 16), (byte)(v >> 8), (byte)v }); }
+    static void BE16(BinaryWriter w, int v) { w.Write(new byte[] { (byte)(v >> 8), (byte)v }); }
+    static byte[] Extended(int rate) {
+        int exp = 16383 + 63; ulong m = (ulong)rate;
+        while ((m & 0x8000000000000000UL) == 0) { m <<= 1; exp--; }
+        byte[] b = new byte[10]; b[0] = (byte)(exp >> 8); b[1] = (byte)exp;
+        for (int i = 0; i < 8; i++) b[2 + i] = (byte)(m >> (56 - 8 * i));
+        return b;
+    }
+    // Samples of a plain 44-byte-header 16-bit stereo WAV.
+    public static short[] Read16(string path) {
+        byte[] b = File.ReadAllBytes(path); short[] s = new short[(b.Length - 44) / 2];
+        for (int i = 0; i < s.Length; i++) s[i] = (short)(b[44 + 2 * i] | (b[45 + 2 * i] << 8));
+        return s;
+    }
+    public static int ZeroCrossings(short[] s, int channel) {
+        int n = 0; for (int i = 2 + channel; i < s.Length; i += 2) if ((s[i - 2] < 0) != (s[i] < 0)) n++; return n;
+    }
+    public static int Peak(short[] s) { int p = 0; foreach (short v in s) p = Math.Max(p, Math.Abs((int)v)); return p; }
+    public static int MaxDiff(short[] a, short[] b) { int m = 0; for (int i = 0; i < Math.Min(a.Length, b.Length); i++) m = Math.Max(m, Math.Abs(a[i] - b[i])); return m; }
+    public static bool LeftEqualsRight(short[] s) { for (int i = 0; i + 1 < s.Length; i += 2) if (s[i] != s[i + 1]) return false; return true; }
+}
+'@
+    $conv = Join-Path $tmp 'convert'; New-Item -ItemType Directory $conv | Out-Null
+    function Convert-One([string]$name) {
+        $album1 = New-Object Platter.Core.Album
+        [void]$album1.Add([Platter.Core.AlbumScanner]::ScanPaths([string[]]@("$conv\$name")))
+        $out = Join-Path $conv ($name + '-out'); New-Item -ItemType Directory -Force $out | Out-Null
+        $problem = [Platter.Windows.Burner]::Prepare($album1, $out, (New-Object Platter.Windows.BurnOptions), ([Action[Platter.Windows.BurnProgress]] { param($p) }), (New-Object Text.StringBuilder))
+        if ($problem) { return $null }
+        , [TestAudio]::Read16("$out\01.wav")
+    }
+    # reference: the same 1 kHz tone written directly as CD audio
+    [TestAudio]::Write("$conv\ref.wav", 44100, 2, 16, $false, $false, 2, 1000)
+    $ref = [TestAudio]::Read16("$conv\ref.wav")
+
+    [TestAudio]::Write("$conv\r48.wav", 48000, 2, 16, $false, $false, 2, 1000)
+    $o = Convert-One 'r48.wav'
+    Check '48 kHz: length becomes 2 s at 44.1 kHz' ($o.Length / 2) 88200
+    $zc = [TestAudio]::ZeroCrossings($o, 0)
+    Check '48 kHz: 1 kHz tone keeps its pitch' ([bool]($zc -ge 3990 -and $zc -le 4010)) $true
+    $pk = [TestAudio]::Peak($o)
+    Check '48 kHz: level kept' ([bool]($pk -ge 7900 -and $pk -le 8500)) $true
+
+    [TestAudio]::Write("$conv\r96.wav", 96000, 2, 24, $false, $false, 2, 1000)
+    $o = Convert-One 'r96.wav'
+    Check '96 kHz/24-bit: length' ($o.Length / 2) 88200
+    $zc = [TestAudio]::ZeroCrossings($o, 1)
+    Check '96 kHz/24-bit: pitch' ([bool]($zc -ge 3990 -and $zc -le 4010)) $true
+
+    [TestAudio]::Write("$conv\mono.wav", 44100, 1, 16, $false, $false, 2, 1000)
+    $o = Convert-One 'mono.wav'
+    Check 'mono: copied to both sides, bit for bit' "$([TestAudio]::LeftEqualsRight($o)) $([TestAudio]::MaxDiff($o, $ref))" 'True 0'
+
+    [TestAudio]::Write("$conv\b24.wav", 44100, 2, 24, $false, $false, 2, 1000)
+    $o = Convert-One 'b24.wav'
+    Check '24-bit: reduced to 16-bit within the dither' ([bool]([TestAudio]::MaxDiff($o, $ref) -le 2)) $true
+
+    [TestAudio]::Write("$conv\fl.wav", 44100, 2, 32, $true, $false, 2, 1000)
+    $o = Convert-One 'fl.wav'
+    Check 'float WAV: converted within the dither' ([bool]([TestAudio]::MaxDiff($o, $ref) -le 2)) $true
+
+    [TestAudio]::Write("$conv\big.aiff", 44100, 2, 16, $false, $true, 2, 1000)
+    $o = Convert-One 'big.aiff'
+    Check 'AIFF 16-bit: bit for bit' ([TestAudio]::MaxDiff($o, $ref)) 0
+
+    [TestAudio]::Write("$conv\r22.aiff", 22050, 1, 8, $false, $true, 2, 500)
+    $o = Convert-One 'r22.aiff'
+    Check 'AIFF 22 kHz mono 8-bit: length' ($o.Length / 2) 88200
+
+    # compressed formats through Media Foundation: make an M4A from the reference tone with Windows' own encoder
+    $m4a = "$conv\tone.m4a"
+    $made = $false
+    try {
+        Add-Type -AssemblyName System.Runtime.WindowsRuntime
+        $null = [Windows.Storage.StorageFile, Windows.Storage, ContentType = WindowsRuntime]
+        $null = [Windows.Media.Transcoding.MediaTranscoder, Windows.Media.Transcoding, ContentType = WindowsRuntime]
+        $null = [Windows.Media.MediaProperties.MediaEncodingProfile, Windows.Media.MediaProperties, ContentType = WindowsRuntime]
+        $methods = [System.WindowsRuntimeSystemExtensions].GetMethods()
+        $opTask = $methods | Where-Object { $_.Name -eq 'AsTask' -and $_.GetParameters().Count -eq 1 -and $_.GetParameters()[0].ParameterType.Name -eq 'IAsyncOperation`1' } | Select-Object -First 1
+        $progTask = $methods | Where-Object { $_.Name -eq 'AsTask' -and $_.GetParameters().Count -eq 1 -and $_.GetParameters()[0].ParameterType.Name -eq 'IAsyncActionWithProgress`1' } | Select-Object -First 1
+        function Wait-Op($op, [Type]$type) { $t = $opTask.MakeGenericMethod($type).Invoke($null, @($op)); $t.Wait(-1) | Out-Null; $t.Result }
+        $srcFile = Wait-Op ([Windows.Storage.StorageFile]::GetFileFromPathAsync("$conv\ref.wav")) ([Windows.Storage.StorageFile])
+        $folder = Wait-Op ([Windows.Storage.StorageFolder]::GetFolderFromPathAsync($conv)) ([Windows.Storage.StorageFolder])
+        $dstFile = Wait-Op ($folder.CreateFileAsync('tone.m4a', [Windows.Storage.CreationCollisionOption]::ReplaceExisting)) ([Windows.Storage.StorageFile])
+        $profile = [Windows.Media.MediaProperties.MediaEncodingProfile]::CreateM4a([Windows.Media.MediaProperties.AudioEncodingQuality]::Medium)
+        $prep = Wait-Op ((New-Object Windows.Media.Transcoding.MediaTranscoder).PrepareFileTranscodeAsync($srcFile, $dstFile, $profile)) ([Windows.Media.Transcoding.PrepareTranscodeResult])
+        if ($prep.CanTranscode) { $t = $progTask.MakeGenericMethod([double]).Invoke($null, @($prep.TranscodeAsync())); $t.Wait(-1) | Out-Null; $made = (Test-Path $m4a) -and (Get-Item $m4a).Length -gt 0 }
+    }
+    catch { $made = $false }
+    if ($made -and [Platter.Windows.MfAudio]::Start()) {
+        $mt = [Platter.Core.AlbumScanner]::ScanFile($m4a)
+        Check 'm4a: read by Media Foundation' "$($mt.Readable) $($mt.Container) $($mt.SampleRate) $($mt.Channels)" 'True external 44100 2'
+        Check 'm4a: length about 2 s' ([bool]([math]::Abs($mt.Samples - 88200) -lt 4410)) $true
+        $o = Convert-One 'tone.m4a'
+        Check 'm4a: decoded' ([bool]($o -ne $null -and $o.Length -gt 0)) $true
+        if ($o) {
+            $zc = [TestAudio]::ZeroCrossings($o, 0)
+            Check 'm4a: 1 kHz tone survives AAC' ([bool]($zc -ge 3900 -and $zc -le 4100)) $true
+        }
+    }
+    else { Write-Host 'SKIP  M4A tests (Media Foundation or its AAC encoder is not available here)' -ForegroundColor Yellow }
 
     # --- WAV with an extra chunk before the data is rewritten as a plain WAV
     $odd = Join-Path $tmp 'oddwav'; New-Item -ItemType Directory $odd | Out-Null

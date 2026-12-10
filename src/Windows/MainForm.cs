@@ -356,7 +356,10 @@ namespace Platter.Windows
             {
                 dialog.Multiselect = true;
                 dialog.Title = L.S("Add music files", "Müzik dosyası ekle");
-                dialog.Filter = L.S("Audio files", "Ses dosyaları") + " (*.flac; *.wav)|*.flac;*.wav";
+                List<string> patterns = new List<string>(new string[] { "*.flac", "*.wav", "*.aif", "*.aiff", "*.aifc" });
+                foreach (string ext in Codecs.Extensions) patterns.Add("*" + ext);
+                string all = string.Join(";", patterns.ToArray());
+                dialog.Filter = L.S("Music files", "Müzik dosyaları") + " (" + all.Replace(";", ", ") + ")|" + all;
                 if (dialog.ShowDialog(this) == DialogResult.OK) AddPaths(dialog.FileNames, album.Tracks.Count);
             }
         }
@@ -381,7 +384,7 @@ namespace Platter.Windows
             int added = album.Add(found, index);
             ShowList();
             if (found.Count == 0)
-                SetStatus(L.S("No FLAC or WAV files there.", "Orada FLAC ya da WAV dosyası yok."), Red);
+                SetStatus(L.S("No music files Platter can read there.", "Orada Platter'ın okuyabildiği bir müzik dosyası yok."), Red);
             else if (added == 0)
                 SetStatus(L.S("Those tracks are already in the list.", "Bu parçalar zaten listede."), Text1);
             else
@@ -451,7 +454,7 @@ namespace Platter.Windows
             if (unreadable.Count > 0)
                 text.AppendLine(L.S("Can't read: ", "Okunamıyor: ") + Names(unreadable));
             if (wrong.Count > 0)
-                text.AppendLine(L.S("Not 44.1 kHz / 16-bit stereo: ", "44.1 kHz / 16 bit stereo değil: ") + Names(wrong));
+                text.AppendLine(L.S("Can't convert: ", "Dönüştürülemiyor: ") + Names(wrong));
             if (a.Tracks.Count > 99)
                 text.AppendLine(L.S("A CD holds at most 99 tracks.", "Bir CD en fazla 99 parça alır."));
             return text.ToString().TrimEnd();

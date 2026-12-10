@@ -17,8 +17,14 @@ namespace Platter.Core
         public int BitsPerSample;
         public long Samples;
         public bool Readable;
-        /// <summary>For WAV files: where the audio data starts in the file.</summary>
+        /// <summary>For WAV and AIFF files: where the audio data starts in the file.</summary>
         public long DataOffset;
+        /// <summary>"flac", "wav", "aiff" or "external" (decoded by the plugged-in codec, see <see cref="Codecs"/>).</summary>
+        public string Container = "";
+        /// <summary>32-bit float samples (WAV or AIFF-C).</summary>
+        public bool FloatSamples;
+        /// <summary>Big-endian samples (AIFF).</summary>
+        public bool BigEndian;
         /// <summary>From the tags, else from the file name. The user may change it.</summary>
         public string Title = "";
         /// <summary>From the tags, else from an "Artist - Title" file name; empty when unknown.</summary>
@@ -28,15 +34,33 @@ namespace Platter.Core
         /// <summary>The file's ALBUMARTIST tag, if any.</summary>
         public string AlbumArtistTag = "";
 
+        /// <summary>Already exactly what a CD holds: 44.1 kHz, 16-bit integer, stereo. Such files are copied, not converted.</summary>
         public bool CdFormat
         {
-            get { return Readable && SampleRate == 44100 && Channels == 2 && BitsPerSample == 16; }
+            get { return Readable && SampleRate == 44100 && Channels == 2 && BitsPerSample == 16 && !FloatSamples && Container != "external"; }
+        }
+
+        /// <summary>Platter can convert it to CD audio: any common rate, 1 to 8 channels, 8 to 32-bit samples.</summary>
+        public bool Supported
+        {
+            get
+            {
+                if (!Readable || SampleRate < 8000 || SampleRate > 384000 || Channels < 1 || Channels > 8) return false;
+                if (Container == "external") return true;
+                return BitsPerSample == 8 || BitsPerSample == 16 || BitsPerSample == 24 || BitsPerSample == 32;
+            }
+        }
+
+        /// <summary>Length in samples once converted to 44.1 kHz.</summary>
+        public long CdSamples
+        {
+            get { return SampleRate == 44100 || SampleRate <= 0 ? Samples : (Samples * 44100 + SampleRate - 1) / SampleRate; }
         }
 
         /// <summary>Length on disc in sectors (75 per second, 588 samples each); tracks are padded to whole sectors.</summary>
         public long Sectors
         {
-            get { return (Samples + 587) / 588; }
+            get { return (CdSamples + 587) / 588; }
         }
 
         public int Seconds
@@ -130,9 +154,10 @@ namespace Platter.Core
             get { return Tracks.FindAll(delegate(TrackInfo t) { return !t.Readable; }); }
         }
 
+        /// <summary>Readable files Platter can't convert (very unusual rates, more than 8 channels, odd sample sizes).</summary>
         public List<TrackInfo> WrongFormat
         {
-            get { return Tracks.FindAll(delegate(TrackInfo t) { return t.Readable && !t.CdFormat; }); }
+            get { return Tracks.FindAll(delegate(TrackInfo t) { return t.Readable && !t.Supported; }); }
         }
 
         public bool Ready
@@ -218,7 +243,7 @@ namespace Platter.Core
 
     public static class AlbumScanner
     {
-        static readonly string[] Extensions = { ".flac", ".wav" };
+        static readonly string[] Extensions = { ".flac", ".wav", ".aif", ".aiff", ".aifc" };
 
         /// <summary>Reads the FLAC and WAV files directly inside the folder; subfolders are ignored.</summary>
         public static Album Scan(string folder)
@@ -257,7 +282,7 @@ namespace Platter.Core
         public static bool IsAudio(string path)
         {
             string ext = System.IO.Path.GetExtension(path).ToLowerInvariant();
-            return Array.IndexOf(Extensions, ext) >= 0;
+            return Array.IndexOf(Extensions, ext) >= 0 || Codecs.Handles(path);
         }
 
         public static TrackInfo ScanFile(string file)
@@ -267,13 +292,25 @@ namespace Platter.Core
             track.FileName = System.IO.Path.GetFileName(file);
             DirectoryInfo dir = new FileInfo(file).Directory;
             track.FolderName = dir != null ? dir.Name : "";
-            track.Readable = AudioHeader.Read(track);
+            if (Array.IndexOf(Extensions, System.IO.Path.GetExtension(file).ToLowerInvariant()) >= 0)
+            {
+                track.Readable = AudioHeader.Read(track);
+            }
+            else if (Codecs.Handles(file))
+            {
+                track.Container = "external";
+                try { track.Readable = Codecs.Probe(file, track); }
+                catch (Exception) { track.Readable = false; } // a broken file must not stop the scan
+            }
+
+            // the prober may have filled Title and Artist from the file's tags
+            string tagTitle = track.Title ?? "", tagArtist = track.Artist ?? "";
+            track.Artist = "";
 
             string artist, title;
             SplitFileName(track.FileName, out artist, out title);
             track.Title = title;
 
-            string tagTitle = "", tagArtist = "";
             if (track.Readable && file.EndsWith(".flac", StringComparison.OrdinalIgnoreCase))
             {
                 Dictionary<string, string> tags = FlacTags.Read(file);

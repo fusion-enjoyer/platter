@@ -95,21 +95,29 @@ namespace Platter.Windows
 
                 try
                 {
-                    if (track.Path.EndsWith(".flac", StringComparison.OrdinalIgnoreCase))
+                    if (track.Container == "flac" || track.Container == "wav" || track.Container == "aiff")
                     {
-                        if (flac == null) flac = Tools.Find("flac.exe");
-                        if (flac == null) return "tools";
-                        string text = Tools.Run(flac, "-d -s -f -o \"" + wav + "\" \"" + track.Path + "\"", 600000);
-                        if (text != null && text.Trim().Length > 0) log.AppendLine(text.Trim());
-                        if (!File.Exists(wav) || new FileInfo(wav).Length < track.Samples * 4)
+                        if (track.Container == "flac" && flac == null) flac = Tools.Find("flac.exe");
+                        if (track.Container == "flac" && flac == null) return "tools";
+                    }
+
+                    if (track.CdFormat && track.Container == "flac")
+                    {
+                        // already CD audio: let flac write the WAV directly
+                        if (!FlacToWav(flac, track.Path, wav, log) || new FileInfo(wav).Length < track.Samples * 4)
                         {
                             log.AppendLine("Could not decode " + track.FileName);
                             return "decode";
                         }
                     }
-                    else
+                    else if (track.CdFormat && track.Container == "wav")
                     {
                         WavFile.WriteCanonical(track.Path, track.DataOffset, track.Samples, wav);
+                    }
+                    else if (!Convert(track, wav, folder, flac, log))
+                    {
+                        log.AppendLine("Could not convert " + track.FileName);
+                        return "decode";
                     }
                 }
                 catch (IOException ex)
@@ -126,6 +134,55 @@ namespace Platter.Windows
 
             File.WriteAllText(Path.Combine(folder, "album.cue"), CueSheet.Build(album, options.CdText, options.GapSeconds), Encoding.ASCII);
             return null;
+        }
+
+        static bool FlacToWav(string flac, string source, string wav, StringBuilder log)
+        {
+            string text = Tools.Run(flac, "-d -s -f -o \"" + wav + "\" \"" + source + "\"", 600000);
+            if (text != null && text.Trim().Length > 0) log.AppendLine(text.Trim());
+            return File.Exists(wav);
+        }
+
+        /// <summary>Converts any supported track (other rates, bit depths, channel counts, compressed formats) to a CD WAV.</summary>
+        static bool Convert(TrackInfo track, string wav, string folder, string flac, StringBuilder log)
+        {
+            string temp = null;
+            try
+            {
+                using (CdConverter converter = new CdConverter(wav))
+                {
+                    if (track.Container == "flac")
+                    {
+                        // flac decodes to a WAV at the original format, which is then converted
+                        temp = Path.Combine(folder, "source.wav");
+                        if (!FlacToWav(flac, track.Path, temp, log)) return false;
+                        TrackInfo decoded = new TrackInfo();
+                        decoded.Path = temp;
+                        if (!AudioHeader.Read(decoded)) return false;
+                        PcmFile.Read(decoded, converter);
+                    }
+                    else if (track.Container == "wav" || track.Container == "aiff")
+                    {
+                        PcmFile.Read(track, converter);
+                    }
+                    else if (track.Container == "external" && Codecs.Decode != null)
+                    {
+                        if (!Codecs.Decode(track.Path, converter)) return false;
+                    }
+                    else return false;
+
+                    return converter.Finish() > 0;
+                }
+            }
+            catch (ArgumentException ex)
+            {
+                log.AppendLine(ex.Message);
+                return false;
+            }
+            finally
+            {
+                if (temp != null) try { File.Delete(temp); } catch (IOException) { }
+            }
         }
 
         /// <summary>Prepares, (rehearses,) burns, (verifies) and ejects. Blocks until finished; call it from a worker thread.</summary>

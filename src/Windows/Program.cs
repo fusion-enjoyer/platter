@@ -22,6 +22,7 @@ namespace Platter.Windows
                 else if (folder == null && !arg.StartsWith("--")) folder = arg;
             }
 
+            MfAudio.Register();
             SetProcessDPIAware();
             Application.EnableVisualStyles();
             Application.SetCompatibleTextRenderingDefault(false);
