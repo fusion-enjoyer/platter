@@ -66,19 +66,19 @@ try {
 
     # --- artist and title from file names
     function Split-Name([string]$n) { $ar = ''; $ti = ''; [Platter.Core.AlbumScanner]::SplitFileName($n, [ref]$ar, [ref]$ti); "$ar|$ti" }
-    Check 'split: artist - title' (Split-Name 'Duman - Ah.m4a') 'Duman|Ah'
-    Check 'split: number, artist - title' (Split-Name '03. Duman - Bal.flac') 'Duman|Bal'
+    Check 'split: artist - title' (Split-Name 'Band - Ah.m4a') 'Band|Ah'
+    Check 'split: number, artist - title' (Split-Name '03. Band - Bal.flac') 'Band|Bal'
     Check 'split: number - title' (Split-Name '07 - Drive You Crazy.wav') '|Drive You Crazy'
     Check 'split: hyphen inside a word' (Split-Name 'Hyphen-ated Name.wav') '|Hyphen-ated Name'
 
     # --- building a list from several places
     $dir1 = Join-Path $tmp 'list1'; $dir2 = Join-Path $tmp 'list2'
     New-Item -ItemType Directory $dir1, $dir2 | Out-Null
-    New-Wav "$dir1\Duman - Ah.wav" 44100 2 300; New-Wav "$dir1\Duman - Bal.wav" 44100 2 330; New-Wav "$dir2\Other - Song.wav" 44100 2 360
+    New-Wav "$dir1\Band - Ah.wav" 44100 2 300; New-Wav "$dir1\Band - Bal.wav" 44100 2 330; New-Wav "$dir2\Other - Song.wav" 44100 2 360
     Set-Content "$dir1\x.txt" 'x'
     $al = New-Object Platter.Core.Album
     Check 'list: add folder' ($al.Add([Platter.Core.AlbumScanner]::ScanPaths([string[]]@($dir1)))) 2
-    Check 'list: artist from file names' $al.Artist 'Duman'
+    Check 'list: artist from file names' $al.Artist 'Band'
     Check 'list: title from file name' $al.Tracks[0].Title 'Ah'
     Check 'list: disc name from folder' $al.Title 'list1'
     Check 'list: insert single file at 1' ($al.Add([Platter.Core.AlbumScanner]::ScanPaths([string[]]@("$dir2\Other - Song.wav")), 1)) 1
@@ -96,7 +96,7 @@ try {
     Check 'list: chosen name goes into the cue sheet' (([Platter.Core.CueSheet]::Build($al, $true)) -match 'TITLE "My Mix"') $true
     $al.Clear()
     Check 'list: clear' "$($al.Tracks.Count) [$($al.Title)] $($al.TitleChosen)" '0 [] False'
-    Check 'list: folder plus file, other files ignored' ([Platter.Core.AlbumScanner]::ScanPaths([string[]]@($dir2, "$dir1\Duman - Bal.wav", "$dir1\x.txt"))).Count 2
+    Check 'list: folder plus file, other files ignored' ([Platter.Core.AlbumScanner]::ScanPaths([string[]]@($dir2, "$dir1\Band - Bal.wav", "$dir1\x.txt"))).Count 2
 
     # --- FLAC tags
     $flac = Join-Path $root 'tools\bin\flac.exe'
