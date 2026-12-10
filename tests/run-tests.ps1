@@ -89,6 +89,9 @@ try {
         $plainCue = [Platter.Core.CueSheet]::Build($t, $false)
         Check 'cue: without CD-Text has no titles' ($plainCue -match 'TITLE|PERFORMER') $false
         Check 'cue: wav names' ([Platter.Core.CueSheet]::WavName(9)) '10.wav'
+        $gapCue2 = [Platter.Core.CueSheet]::Build($t, $false, 2)
+        Check 'cue: 2 s pregap before track 2 only' (([regex]::Matches($gapCue2, 'PREGAP 00:02:00')).Count) 1
+        Check 'cue: pregap sits between TRACK 02 and its INDEX' ($gapCue2 -match "TRACK 02 AUDIO`n    PREGAP 00:02:00`n    INDEX 01 00:00:00") $true
 
         # preparing the files for cdrecord (needs flac)
         $env:PLATTER_TOOLS = Join-Path $root 'tools\bin'
@@ -138,9 +141,64 @@ try {
     Check 'progress: fixating' ([Platter.Core.CdrecordOutput]::ParseProgress('Fixating...')).Kind 'Fixating'
     Check 'progress: other line' ([Platter.Core.CdrecordOutput]::ParseProgress('Starting new track at sector: 13478')).Kind 'None'
     $o = New-Object Platter.Windows.BurnOptions
-    Check 'args: defaults' ([Platter.Windows.Burner]::BuildArguments('0,0,0', $o)) 'dev=0,0,0 speed=10 -v -dao -audio -pad -text -eject cuefile=album.cue'
+    Check 'args: defaults (verify on, so Platter ejects later)' ([Platter.Windows.Burner]::BuildArguments('0,0,0', $o)) 'dev=0,0,0 speed=10 -v -dao -audio -pad -text cuefile=album.cue'
+    $o.Verify = $false
+    Check 'args: no verify -> cdrecord ejects' ([Platter.Windows.Burner]::BuildArguments('0,0,0', $o)) 'dev=0,0,0 speed=10 -v -dao -audio -pad -text -eject cuefile=album.cue'
+    Check 'args: laser-off pass never ejects' ([Platter.Windows.Burner]::BuildArguments('0,0,0', $o, $true)) 'dev=0,0,0 speed=10 -v -dao -audio -pad -dummy -text cuefile=album.cue'
+    $o.Speed = 0
+    Check 'args: automatic speed' ([Platter.Windows.Burner]::BuildArguments('0,0,0', $o)) 'dev=0,0,0 -v -dao -audio -pad -text -eject cuefile=album.cue'
     $o.Dummy = $true; $o.CdText = $false; $o.Eject = $false; $o.Speed = 4
     Check 'args: dummy, no text, no eject' ([Platter.Windows.Burner]::BuildArguments('0,1,0', $o)) 'dev=0,1,0 speed=4 -v -dao -audio -pad -dummy cuefile=album.cue'
+
+    # --- read-back verification against a simulated disc
+    $refA = "$oddWork\01.wav"
+    New-Wav "$tmp\b2.wav" 44100 2 440
+    $b2 = [Platter.Core.AlbumScanner]::Scan($tmp).Tracks | Where-Object FileName -eq 'b2.wav'
+    $refB = "$tmp\ref-b.wav"
+    [Platter.Core.WavFile]::WriteCanonical($b2.Path, $b2.DataOffset, $b2.Samples, $refB)
+    $S = 2352
+    function New-Disc([int[]]$starts, [int]$offsetSamples) {
+        $files = @($refA, $refB)
+        $total = $starts[1] * $S + [math]::Ceiling(((Get-Item $refB).Length - 44) / $S) * $S
+        $ref = New-Object byte[] ($total + 2 * $S)
+        for ($i = 0; $i -lt 2; $i++) {
+            $data = [IO.File]::ReadAllBytes($files[$i])
+            [Array]::Copy($data, 44, $ref, $starts[$i] * $S, $data.Length - 44)
+        }
+        $disc = New-Object byte[] $ref.Length
+        $shift = $offsetSamples * 4
+        for ($i = 0; $i -lt $disc.Length; $i++) { $j = $i + $shift; if ($j -ge 0 -and $j -lt $ref.Length) { $disc[$i] = $ref[$j] } }
+        , $disc
+    }
+    function Invoke-Verify([byte[]]$disc, [int[]]$starts, [int[]]$badLbas) {
+        $script:vDisc = $disc; $script:vBad = $badLbas
+        $reader = [Platter.Core.SectorReader] {
+            param($lba, $count, $buf)
+            foreach ($b in $script:vBad) { if ($b -ge $lba -and $b -lt $lba + $count) { return $false } }
+            if (($lba + $count) * 2352 -gt $script:vDisc.Length) { return $false }
+            [Array]::Copy($script:vDisc, $lba * 2352, $buf, 0, $count * 2352); return $true
+        }
+        [Platter.Core.Verifier]::Verify($reader, $starts, [string[]]@($refA, $refB), $null)
+    }
+    $gapless = [int[]]@(0, 75)
+    $v = Invoke-Verify (New-Disc $gapless 0) $gapless @()
+    Check 'verify: identical disc' "$($v.Ok) $($v.Different) $($v.Unreadable) offset=$($v.ReadOffset) found=$($v.OffsetFound)" 'True 0 0 offset=0 found=True'
+    $v = Invoke-Verify (New-Disc $gapless 37) $gapless @()
+    Check 'verify: drive with +37 sample offset' "$($v.Ok) offset=$($v.ReadOffset)" 'True offset=37'
+    $v = Invoke-Verify (New-Disc $gapless -12) $gapless @()
+    Check 'verify: drive with -12 sample offset' "$($v.Ok) offset=$($v.ReadOffset)" 'True offset=-12'
+    $gapped = [int[]]@(0, 225)
+    $v = Invoke-Verify (New-Disc $gapped 0) $gapped @()
+    Check 'verify: 2 s gap between tracks' $v.Ok $true
+    $bad = New-Disc $gapless 0; $bad[10 * $S + 99] = $bad[10 * $S + 99] -bxor 0xFF
+    $v = Invoke-Verify $bad $gapless @()
+    Check 'verify: one changed byte' "$($v.Ok) different=$($v.Different) track1=$($v.Tracks[0].Different)" 'False different=1 track1=1'
+    $v = Invoke-Verify (New-Disc $gapless 0) $gapless @(100)
+    Check 'verify: unreadable sector' "$($v.Ok) $([bool]($v.Unreadable -gt 0)) track2=$([bool]($v.Tracks[1].Unreadable -gt 0))" 'False True track2=True'
+
+    # --- cue sheet with gaps
+    $gapCue = [Platter.Core.CueSheet]::Build($oa, $false, 2)
+    Check 'cue: single track has no pregap' ($gapCue -match 'PREGAP') $false
 
     # --- cdrecord output
     $blank = "Mounted media class:      CD`nMounted media type:       CD-R`ndisk status:              empty`nsession status:           empty`nRemaining writable size:   359844`n"

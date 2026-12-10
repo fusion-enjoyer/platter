@@ -14,6 +14,15 @@ namespace Platter.Core
 
         public static string Build(Album album, bool withText)
         {
+            return Build(album, withText, 0);
+        }
+
+        /// <summary>
+        /// <paramref name="gapSeconds"/> adds that much silence before every track but the first (PREGAP);
+        /// 0 gives gapless playback.
+        /// </summary>
+        public static string Build(Album album, bool withText, int gapSeconds)
+        {
             StringBuilder cue = new StringBuilder();
             if (withText)
             {
@@ -30,6 +39,8 @@ namespace Platter.Core
                     Field(cue, "    ", "TITLE", track.Title);
                     Field(cue, "    ", "PERFORMER", track.Artist.Length > 0 ? track.Artist : album.Artist);
                 }
+                if (gapSeconds > 0 && i > 0)
+                    cue.Append("    PREGAP 00:").Append(gapSeconds.ToString("00")).Append(":00\n");
                 cue.Append("    INDEX 01 00:00:00\n");
             }
             return cue.ToString();

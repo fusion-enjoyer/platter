@@ -9,19 +9,25 @@ namespace Platter.Windows
 {
     public class BurnOptions
     {
-        /// <summary>Write speed as a multiple of 150 KB/s; the drive uses the nearest speed it supports.</summary>
+        /// <summary>Write speed as a multiple of 150 KB/s; 0 lets the drive choose. The drive uses the nearest speed it supports.</summary>
         public int Speed = 10;
         /// <summary>Write the track titles to the disc as CD-Text.</summary>
         public bool CdText = true;
-        /// <summary>Simulate everything with the laser off; nothing is written.</summary>
-        public bool Dummy;
+        /// <summary>Seconds of silence before every track but the first; 0 is gapless.</summary>
+        public int GapSeconds;
+        /// <summary>Rehearse with the laser off before the real burn; a failed rehearsal leaves the disc blank.</summary>
+        public bool TestFirst;
+        /// <summary>Read the disc back after burning and compare it with the files.</summary>
+        public bool Verify = true;
         /// <summary>Open the tray when finished.</summary>
         public bool Eject = true;
+        /// <summary>Only rehearse (--dry-run): nothing is written, nothing is verified or ejected.</summary>
+        public bool Dummy;
     }
 
     public class BurnProgress
     {
-        /// <summary>"prepare", "burn" or "finish".</summary>
+        /// <summary>"prepare", "test", "burn", "finish" or "verify".</summary>
         public string Phase = "prepare";
         /// <summary>One-based track number.</summary>
         public int Track;
@@ -33,10 +39,12 @@ namespace Platter.Windows
     public class BurnResult
     {
         public bool Ok;
-        /// <summary>Short key for the UI: "tools", "match", "decode", "burn".</summary>
+        /// <summary>Short key for the UI: "tools", "match", "decode", "test", "burn", "verify".</summary>
         public string Problem = "";
         /// <summary>The last lines the tools printed, for the person who has to fix it.</summary>
         public string Detail = "";
+        /// <summary>Set when the disc was read back.</summary>
+        public VerifyResult Verify;
     }
 
     public static class Burner
@@ -46,16 +54,22 @@ namespace Platter.Windows
         const uint ES_CONTINUOUS = 0x80000000;
         const uint ES_SYSTEM_REQUIRED = 0x00000001;
 
-        /// <summary>The arguments for cdrecord. Run in the folder that holds album.cue and the WAV files.</summary>
         public static string BuildArguments(string address, BurnOptions options)
+        {
+            return BuildArguments(address, options, options.Dummy);
+        }
+
+        /// <summary>The arguments for cdrecord. Run in the folder that holds album.cue and the WAV files.</summary>
+        public static string BuildArguments(string address, BurnOptions options, bool laserOff)
         {
             StringBuilder args = new StringBuilder();
             args.Append("dev=").Append(address);
-            args.Append(" speed=").Append(options.Speed);
+            if (options.Speed > 0) args.Append(" speed=").Append(options.Speed);
             args.Append(" -v -dao -audio -pad");
-            if (options.Dummy) args.Append(" -dummy");
+            if (laserOff) args.Append(" -dummy");
             if (options.CdText) args.Append(" -text");
-            if (options.Eject) args.Append(" -eject");
+            // When verifying, Platter ejects after reading the disc back.
+            if (options.Eject && !laserOff && !options.Verify) args.Append(" -eject");
             args.Append(" cuefile=album.cue");
             return args.ToString();
         }
@@ -110,11 +124,11 @@ namespace Platter.Windows
                 }
             }
 
-            File.WriteAllText(Path.Combine(folder, "album.cue"), CueSheet.Build(album, options.CdText), Encoding.ASCII);
+            File.WriteAllText(Path.Combine(folder, "album.cue"), CueSheet.Build(album, options.CdText, options.GapSeconds), Encoding.ASCII);
             return null;
         }
 
-        /// <summary>Prepares and burns the album. Blocks until finished; call it from a worker thread.</summary>
+        /// <summary>Prepares, (rehearses,) burns, (verifies) and ejects. Blocks until finished; call it from a worker thread.</summary>
         public static BurnResult Run(Album album, DriveItem drive, BurnOptions options, Action<BurnProgress> report)
         {
             BurnResult result = new BurnResult();
@@ -138,40 +152,35 @@ namespace Platter.Windows
                     return result;
                 }
 
-                long totalSectors = album.TotalSectors;
-                List<TrackInfo> tracks = album.Tracks;
-                int exit = Tools.RunStreaming(cdrecord, BuildArguments(entry.Address, options), folder, delegate(string line)
+                if (options.TestFirst && !options.Dummy)
                 {
-                    ProgressInfo info = CdrecordOutput.ParseProgress(line);
-                    if (info.Kind == ProgressKind.Track && info.Track >= 1 && info.Track <= tracks.Count)
+                    if (Write(cdrecord, entry, album, folder, options, true, "test", report, log) != 0)
                     {
-                        long before = 0;
-                        for (int i = 0; i < info.Track - 1; i++) before += tracks[i].Sectors;
-                        double inTrack = info.MbTotal > 0 ? (double)info.MbDone / info.MbTotal : 0;
-                        BurnProgress p = new BurnProgress();
-                        p.Phase = "burn";
-                        p.Track = info.Track;
-                        p.Tracks = tracks.Count;
-                        p.Fraction = (before + tracks[info.Track - 1].Sectors * inTrack) / totalSectors;
-                        report(p);
+                        result.Problem = "test";
+                        result.Detail = Tail(log.ToString());
+                        return result;
                     }
-                    else if (info.Kind == ProgressKind.Fixating)
-                    {
-                        BurnProgress p = new BurnProgress();
-                        p.Phase = "finish";
-                        p.Tracks = tracks.Count;
-                        p.Fraction = 1;
-                        report(p);
-                    }
-                    else log.AppendLine(line);
-                });
+                }
 
-                if (exit != 0)
+                if (Write(cdrecord, entry, album, folder, options, options.Dummy, "burn", report, log) != 0)
                 {
                     result.Problem = "burn";
                     result.Detail = Tail(log.ToString());
                     return result;
                 }
+
+                if (options.Verify && !options.Dummy)
+                {
+                    result.Verify = VerifyDisc(drive, album, folder, report, log);
+                    if (options.Eject) TryEject(drive);
+                    if (result.Verify == null || !result.Verify.Ok)
+                    {
+                        result.Problem = "verify";
+                        result.Detail = Tail(log.ToString());
+                        return result;
+                    }
+                }
+
                 result.Ok = true;
                 return result;
             }
@@ -182,6 +191,91 @@ namespace Platter.Windows
                 catch (IOException) { }
                 catch (UnauthorizedAccessException) { }
             }
+        }
+
+        // One cdrecord pass. Returns cdrecord's exit code.
+        static int Write(string cdrecord, DriveEntry entry, Album album, string folder, BurnOptions options, bool laserOff, string phase,
+                         Action<BurnProgress> report, StringBuilder log)
+        {
+            long totalSectors = album.TotalSectors;
+            List<TrackInfo> tracks = album.Tracks;
+            return Tools.RunStreaming(cdrecord, BuildArguments(entry.Address, options, laserOff), folder, delegate(string line)
+            {
+                ProgressInfo info = CdrecordOutput.ParseProgress(line);
+                if (info.Kind == ProgressKind.Track && info.Track >= 1 && info.Track <= tracks.Count)
+                {
+                    long before = 0;
+                    for (int i = 0; i < info.Track - 1; i++) before += tracks[i].Sectors;
+                    double inTrack = info.MbTotal > 0 ? (double)info.MbDone / info.MbTotal : 0;
+                    BurnProgress p = new BurnProgress();
+                    p.Phase = phase;
+                    p.Track = info.Track;
+                    p.Tracks = tracks.Count;
+                    p.Fraction = (before + tracks[info.Track - 1].Sectors * inTrack) / totalSectors;
+                    report(p);
+                }
+                else if (info.Kind == ProgressKind.Fixating && phase == "burn")
+                {
+                    BurnProgress p = new BurnProgress();
+                    p.Phase = "finish";
+                    p.Tracks = tracks.Count;
+                    p.Fraction = 1;
+                    report(p);
+                }
+                else if (info.Kind == ProgressKind.None) log.AppendLine(line);
+            });
+        }
+
+        static VerifyResult VerifyDisc(DriveItem drive, Album album, string folder, Action<BurnProgress> report, StringBuilder log)
+        {
+            BurnProgress start = new BurnProgress();
+            start.Phase = "verify";
+            start.Track = 1;
+            start.Tracks = album.Tracks.Count;
+            report(start);
+
+            int[] starts = RawCd.WaitForTrackStarts(drive.Letter, 120000);
+            if (starts == null || starts.Length != album.Tracks.Count)
+            {
+                log.AppendLine("The disc's table of contents could not be read or has the wrong number of tracks.");
+                return null;
+            }
+
+            string[] wavs = new string[album.Tracks.Count];
+            for (int i = 0; i < wavs.Length; i++) wavs[i] = Path.Combine(folder, CueSheet.WavName(i));
+
+            try
+            {
+                using (RawCd cd = new RawCd(drive.Letter))
+                {
+                    VerifyResult v = Verifier.Verify(cd.ReadSectors, starts, wavs, delegate(int track, int tracks, double fraction)
+                    {
+                        BurnProgress p = new BurnProgress();
+                        p.Phase = "verify";
+                        p.Track = track;
+                        p.Tracks = tracks;
+                        p.Fraction = fraction;
+                        report(p);
+                    });
+                    log.AppendLine("Verify: unreadable sectors " + v.Unreadable + ", different sectors " + v.Different +
+                                   (v.OffsetFound ? ", read offset " + v.ReadOffset : ", read offset not found"));
+                    return v;
+                }
+            }
+            catch (IOException ex)
+            {
+                log.AppendLine(ex.Message);
+                return null;
+            }
+        }
+
+        static void TryEject(DriveItem drive)
+        {
+            try
+            {
+                using (RawCd cd = new RawCd(drive.Letter)) cd.Eject();
+            }
+            catch (IOException) { }
         }
 
         static string Tail(string text)
