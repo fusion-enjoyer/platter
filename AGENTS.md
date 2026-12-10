@@ -14,12 +14,9 @@ A tiny desktop tool that burns a folder of FLAC/WAV files to a standard audio CD
 | 2 | Tags (title/artist), CD-Text cleaning, blank-disc check | done |
 | 3 | Burning: decode, cue sheet with CD-Text, confirmation, progress, eject | done: first real burn (17 tracks, 78 min, CD-Text) read back identical to the source |
 | 4 | Options (speed, CD-Text on/off, verify, test run, gap, eject, language), settings file, read-back verification, screenshots | done; 2 s gaps (PREGAP) not yet burned on a real disc |
-| 5 | Linux front end over the same Core | later |
-| - | Track order inside Platter: see the list, drag to reorder, leave tracks out (requested by the maintainer) | wanted |
-| - | Editable disc name: the album title (and album artist) written as CD-Text, prefilled from tags or the folder name (requested by the maintainer) | wanted |
-| - | Drop single files, not only folders; every drop adds to the list, from any folder (today a dropped file loads its whole folder) (requested by the maintainer) | wanted |
-| - | Show the space left: how many minutes remain on the disc after this album, ideally as a small capacity bar that warns before it overflows (requested by the maintainer) | wanted |
-| - | More input formats: MP3, M4A/AAC first (most people have these), then others as far as practical. On Windows, Media Foundation decodes MP3 and AAC without extra downloads; Linux will need a decoder such as ffmpeg (requested by the maintainer) | wanted |
+| 5 | Track list (requested by the maintainer): drop single files or folders and every drop adds to the list, drag to reorder, remove, rename tracks, editable disc name and artist, "Artist - Title" file names split, space-left bar | done; dragging, renaming and the file dialog not yet tried by hand |
+| 6 | More input formats: MP3, M4A/AAC first (most people have these), then others as far as practical. On Windows, Media Foundation decodes MP3 and AAC without extra downloads; Linux will need a decoder such as ffmpeg (requested by the maintainer) | next |
+| 7 | Linux front end over the same Core | later |
 
 ## Hard constraints
 
@@ -55,7 +52,9 @@ src/Core/
 src/Windows/
   Program.cs      entry point (DPI aware)
   MainForm.cs     the window; disc checks run on a worker thread
-  DropPanel.cs    the drop target control
+  DropPanel.cs    the drop target shown while the list is empty
+  TrackList.cs    the editable track list (ListView): drag to reorder, drop files between rows, x or Delete to remove, F2/double-click to rename, Alt+Up/Down
+  CapacityBar.cs  the bar under the list: how full the disc will be
   DriveList.cs    optical drives via WMI (letter + model)
   Tools.cs        finds/runs helper tools (also via PLATTER_TOOLS env var), DiscCheck (scanbus + minfo)
   Burner.cs       prepare, optional laser-off test pass, burn, verify, eject; BuildArguments is the single place that defines the command line

@@ -15,9 +15,11 @@ Platter, bir albüm klasörünü ses CD'sine yazmak için yapılmış küçük v
 
 ## Kullanım
 
-1. Albümünün olduğu klasörü pencereye bırak ya da kutuya tıklayıp seç.
-2. Boş bir CD-R tak. Platter diskin boş olup olmadığını ve kaç dakika aldığını gösterir.
-3. **Yaz**'a bas ve onayla. Platter parçaları hazırlar, diski yazar, kontrol için geri okur ve tepsiyi açar.
+1. Müziği pencereye bırak: albüm klasörünün tamamını ya da herhangi bir yerden tek tek dosyaları. Her bırakma listeye eklenir.
+2. Listeyi düzenle: satırları sürükleyerek sırala (ya da Alt+Yukarı/Aşağı), × ya da Delete ile çıkar, şarkı adına çift tıklayarak (ya da F2) değiştir, **A-Z sırala** ile dosya adına göre diz.
+3. Üstteki disk adını ve sanatçıyı kontrol et; etiketlerden ya da klasör adından dolar ve diske CD-Text olarak yazılır. `Sanatçı - Şarkı.wav` gibi dosya adları sanatçı ve şarkı olarak ayrılır.
+4. Boş bir CD-R tak. Listenin altındaki çubuk, listenin diskin ne kadarını dolduracağını gösterir; sığmazsa kırmızı olur.
+5. **Yaz**'a bas ve onayla. Platter parçaları hazırlar, diski yazar, kontrol için geri okur ve tepsiyi açar.
 
 Onay vermeden hiçbir şey yazılmaz; onay penceresi neyin nereye yazılacağını açıkça söyler.
 
@@ -52,7 +54,7 @@ Ses CD'si megabayt değil dakika tutar: çalar sabit hızda sıkıştırılmamı
 
 ## Henüz yok
 
-Aşağı yukarı bu sırayla planlanıyor: disk adını seçmek, tek tek dosya bırakmak ve parçaları Platter içinde sıralamak, kalan yeri çubukla göstermek, MP3 ve M4A desteği, Linux. Yol haritası [AGENTS.md](AGENTS.md) içinde.
+Planlanan: MP3 ve M4A desteği, sonra Linux. Yol haritası [AGENTS.md](AGENTS.md) içinde.
 
 ## Derleme ve test (Windows)
 

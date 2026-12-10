@@ -22,5 +22,11 @@ All notable changes are listed here. The format follows [Keep a Changelog](https
 - Verification: reads the burned disc back sector by sector, finds the drive's read offset, and compares it with the source files.
 - Optional 2-second gaps between tracks (cue sheet `PREGAP`).
 
+- Track list: drop folders or single files from anywhere and every drop adds to the list; drag to reorder, remove, rename tracks; Sort A-Z; Clear list; "+ Add files" dialog.
+- Editable disc name and artist (written as CD-Text), filled in from the tags or the folder name.
+- File names like `Artist - Title` are split into artist and title when a file has no tags.
+- Space-left bar and time under the list; it turns red when the list doesn't fit.
+- A CD's 99-track limit is checked.
+
 ### Not yet
-- Choosing the disc name, dropping single files, reordering tracks, a space-left bar, MP3/M4A input, Linux.
+- MP3/M4A input, Linux.

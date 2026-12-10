@@ -15,9 +15,11 @@ Platter is a small, single-purpose tool for burning an album folder to an audio 
 
 ## Using it
 
-1. Drop a folder with your album on the window, or click the box to choose one.
-2. Insert a blank CD-R. Platter shows whether the disc is blank and how many minutes it holds.
-3. Press **Burn** and confirm. Platter prepares the tracks, burns the disc, reads it back to check it, and opens the tray.
+1. Drop music on the window: a whole album folder, or single files from anywhere. Every drop adds to the list.
+2. Arrange the list: drag rows to reorder (or Alt+Up/Down), click × or press Delete to remove, double-click a title (or F2) to rename it, **Sort A-Z** to order by file name.
+3. Check the disc name and artist at the top; they are filled in from the tags or the folder name and written to the disc as CD-Text. File names like `Artist - Title.wav` are split into artist and title.
+4. Insert a blank CD-R. The bar under the list shows how much of the disc the list will fill and turns red if it doesn't fit.
+5. Press **Burn** and confirm. Platter prepares the tracks, burns the disc, reads it back to check it, and opens the tray.
 
 Nothing is written before you confirm, and the confirmation says exactly what will be burned where.
 
@@ -52,7 +54,7 @@ An audio CD holds minutes, not megabytes: the player needs uncompressed audio at
 
 ## Not yet
 
-Planned, roughly in this order: choosing the disc name, dropping single files and reordering tracks inside Platter, showing the space left as a bar, MP3 and M4A input, Linux. See the roadmap in [AGENTS.md](AGENTS.md).
+Planned: MP3 and M4A input, then Linux. See the roadmap in [AGENTS.md](AGENTS.md).
 
 ## Build and test (Windows)
 
