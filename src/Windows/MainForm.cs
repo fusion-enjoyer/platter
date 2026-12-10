@@ -13,7 +13,7 @@ namespace Platter.Windows
     {
         const int MainWidth = 400;
         const int OptionsWidth = 300;
-        const int WindowHeight = 524;
+        const int WindowHeight = 512;
 
         // top: the drop box when the list is empty, otherwise name fields + track list + capacity
         readonly DropPanel drop = new DropPanel();
@@ -25,31 +25,38 @@ namespace Platter.Windows
         readonly Button clearButton = new Button();
         readonly CapacityBar capBar = new CapacityBar();
 
-        // bottom: drive, disc, status, burn
+        // bottom: drive, one status card, burn + options
         readonly Label driveLabel = new Label();
-        readonly LinkLabel optionsLink = new LinkLabel();
-        readonly ComboBox drives = new ComboBox();
-        readonly Label discLabel = new Label();
-        readonly LinkLabel toolsLink = new LinkLabel();
-        readonly Label status = new Label();
+        readonly Picker drives = new Picker();
+        readonly StatusCard card = new StatusCard();
         readonly Button burn = new Button();
+        readonly IconButton gear = new IconButton();
+        // Not shown: they hold the disc line, the status line and the small note; RefreshCard turns them into the card.
+        readonly Label discLabel = new Label();
+        readonly Label status = new Label();
         readonly Label note = new Label();
-        readonly CapacityBar bar = new CapacityBar();
+        double progress = -1;
 
         // options, in a column to the right
         readonly Panel options = new Panel();
         readonly Label optionsTitle = new Label();
+        readonly IconButton closeOptions = new IconButton();
         readonly Label speedLabel = new Label();
-        readonly ComboBox speedBox = new ComboBox();
+        readonly Segmented speedBox = new Segmented();
         readonly Label gapLabel = new Label();
-        readonly ComboBox gapBox = new ComboBox();
+        readonly Segmented gapBox = new Segmented();
         readonly Label languageLabel = new Label();
-        readonly ComboBox languageBox = new ComboBox();
-        readonly CheckBox cdTextBox = new CheckBox();
-        readonly CheckBox verifyBox = new CheckBox();
-        readonly CheckBox testBox = new CheckBox();
-        readonly CheckBox ejectBox = new CheckBox();
-        readonly CheckBox darkBox = new CheckBox();
+        readonly Segmented languageBox = new Segmented();
+        readonly Label themeLabel = new Label();
+        readonly Segmented themeBox = new Segmented();
+        readonly Label cdTextLabel = new Label();
+        readonly Toggle cdTextBox = new Toggle();
+        readonly Label verifyLabel = new Label();
+        readonly Toggle verifyBox = new Toggle();
+        readonly Label testLabel = new Label();
+        readonly Toggle testBox = new Toggle();
+        readonly Label ejectLabel = new Label();
+        readonly Toggle ejectBox = new Toggle();
         readonly Dictionary<Control, InfoIcon> infos = new Dictionary<Control, InfoIcon>();
         readonly ToolTip tips = new ToolTip();
 
@@ -101,7 +108,12 @@ namespace Platter.Windows
 
             Controls.AddRange(new Control[] {
                 drop, nameLabel, nameBox, list, addButton, sortButton, clearButton, capBar,
-                driveLabel, optionsLink, drives, discLabel, toolsLink, status, bar, burn, note, options });
+                driveLabel, drives, card, burn, gear, options });
+            foreach (Label holder in new Label[] { discLabel, status, note })
+            {
+                holder.TextChanged += delegate { RefreshCard(); };
+                holder.ForeColorChanged += delegate { RefreshCard(); };
+            }
 
             FormClosing += delegate(object s, FormClosingEventArgs e)
             {
@@ -170,35 +182,23 @@ namespace Platter.Windows
         {
             driveLabel.SetBounds(24, 334, 200, 20);
 
-            optionsLink.SetBounds(226, 334, 150, 20);
-            optionsLink.TextAlign = ContentAlignment.TopRight;
-            optionsLink.LinkBehavior = LinkBehavior.HoverUnderline;
-            optionsLink.LinkClicked += delegate { ToggleOptions(); };
-
-            drives.DropDownStyle = ComboBoxStyle.DropDownList;
-            drives.SetBounds(24, 356, 352, 26);
+            drives.SetBounds(24, 356, 352, 32);
             drives.SelectedIndexChanged += delegate { RefreshDisc(); };
 
-            discLabel.SetBounds(24, 386, 352, 20);
-            toolsLink.SetBounds(236, 386, 140, 20);
-            toolsLink.TextAlign = ContentAlignment.TopRight;
-            toolsLink.Visible = false;
-            toolsLink.LinkClicked += delegate { InstallTools(); };
-            status.SetBounds(24, 408, 352, 34);
+            card.SetBounds(24, 396, 352, 50);
+            card.ActionClicked += delegate { InstallTools(); };
 
-            bar.SetBounds(24, 444, 352, 6);
-            bar.Progress = true;
-            bar.Visible = false;
-
-            burn.SetBounds(24, 456, 352, 40);
+            burn.SetBounds(24, 456, 304, 40);
             burn.FlatStyle = FlatStyle.Flat;
             burn.FlatAppearance.BorderSize = 0;
             burn.Font = new Font("Segoe UI", 10.5f, FontStyle.Bold);
             burn.Cursor = Cursors.Hand;
             burn.Click += delegate { OnBurn(); };
 
-            note.SetBounds(24, 500, 352, 18);
-            note.TextAlign = ContentAlignment.MiddleCenter;
+            gear.SetBounds(336, 456, 40, 40);
+            gear.Glyph = ""; // settings gear
+            gear.GlyphSize = 14f;
+            gear.Click += delegate { ToggleOptions(); };
         }
 
         void BuildOptions()
@@ -206,29 +206,45 @@ namespace Platter.Windows
             options.SetBounds(MainWidth, 0, OptionsWidth, WindowHeight);
             options.Paint += delegate(object s, PaintEventArgs e)
             {
-                using (Pen line = new Pen(T.Border)) e.Graphics.DrawLine(line, 0, 16, 0, WindowHeight - 16);
+                using (Pen line = new Pen(T.Border))
+                {
+                    e.Graphics.DrawLine(line, 0, 16, 0, WindowHeight - 16);
+                    e.Graphics.DrawLine(line, 24, 318, OptionsWidth - 24, 318);
+                }
             };
 
-            optionsTitle.SetBounds(24, 16, 250, 22);
-            optionsTitle.Font = new Font("Segoe UI", 10.5f, FontStyle.Bold);
+            optionsTitle.SetBounds(24, 18, 200, 24);
+            optionsTitle.Font = new Font("Segoe UI", 11f, FontStyle.Bold);
+            closeOptions.SetBounds(250, 16, 28, 28);
+            closeOptions.Glyph = ""; // close cross
+            closeOptions.GlyphSize = 9f;
+            closeOptions.Outlined = false;
+            closeOptions.Click += delegate { ToggleOptions(); };
 
-            speedLabel.SetBounds(24, 52, 230, 20);
-            speedBox.SetBounds(24, 74, 252, 26);
-            gapLabel.SetBounds(24, 112, 230, 20);
-            gapBox.SetBounds(24, 134, 252, 26);
-            languageLabel.SetBounds(24, 172, 230, 20);
-            languageBox.SetBounds(24, 194, 252, 26);
-
-            int y = 240;
-            foreach (CheckBox box in new CheckBox[] { cdTextBox, verifyBox, testBox, ejectBox, darkBox })
+            int y = 56;
+            foreach (Label label in new Label[] { speedLabel, gapLabel, languageLabel, themeLabel })
             {
-                box.AutoSize = true;
-                box.Location = new Point(24, y);
-                y += 30;
+                label.SetBounds(24, y, 230, 20);
+                y += 64;
+            }
+            speedBox.SetBounds(24, 78, 252, 30);
+            gapBox.SetBounds(24, 142, 252, 30);
+            languageBox.SetBounds(24, 206, 252, 30);
+            themeBox.SetBounds(24, 270, 252, 30);
+
+            Label[] toggleLabels = { cdTextLabel, verifyLabel, testLabel, ejectLabel };
+            Toggle[] toggles = { cdTextBox, verifyBox, testBox, ejectBox };
+            for (int i = 0; i < toggles.Length; i++)
+            {
+                toggleLabels[i].SetBounds(24, 332 + i * 34, 200, 22);
+                toggleLabels[i].TextAlign = ContentAlignment.MiddleLeft;
+                toggles[i].SetBounds(240, 333 + i * 34, 36, 20);
+                Toggle toggle = toggles[i];
+                toggleLabels[i].Click += delegate { toggle.Checked = !toggle.Checked; };
+                toggleLabels[i].Cursor = Cursors.Hand;
             }
 
-            foreach (ComboBox box in new ComboBox[] { speedBox, gapBox, languageBox }) box.DropDownStyle = ComboBoxStyle.DropDownList;
-            foreach (Control c in new Control[] { speedLabel, gapLabel, languageLabel, cdTextBox, verifyBox, testBox, ejectBox, darkBox })
+            foreach (Control c in new Control[] { speedLabel, gapLabel, languageLabel, themeLabel, cdTextLabel, verifyLabel, testLabel, ejectLabel })
             {
                 InfoIcon icon = new InfoIcon();
                 infos[c] = icon;
@@ -240,12 +256,11 @@ namespace Platter.Windows
             verifyBox.Checked = settings.Verify;
             testBox.Checked = settings.TestFirst;
             ejectBox.Checked = settings.Eject;
-            darkBox.Checked = settings.Dark;
             loading = false;
 
-            speedBox.SelectedIndexChanged += delegate { if (!loading) { settings.Speed = Settings.Speeds[Math.Max(0, speedBox.SelectedIndex)]; settings.Save(); } };
-            gapBox.SelectedIndexChanged += delegate { if (!loading) { settings.GapSeconds = Math.Max(0, gapBox.SelectedIndex); settings.Save(); UpdateCapacity(); UpdateStatus(); } };
-            languageBox.SelectedIndexChanged += delegate
+            speedBox.SelectedChanged += delegate { if (!loading) { settings.Speed = Settings.Speeds[speedBox.SelectedIndex]; settings.Save(); } };
+            gapBox.SelectedChanged += delegate { if (!loading) { settings.GapSeconds = gapBox.SelectedIndex; settings.Save(); UpdateCapacity(); UpdateStatus(); } };
+            languageBox.SelectedChanged += delegate
             {
                 if (loading) return;
                 settings.Language = languageBox.SelectedIndex == 1 ? "tr" : "en";
@@ -253,19 +268,25 @@ namespace Platter.Windows
                 L.Turkish = settings.Language == "tr";
                 ApplyTexts();
             };
+            themeBox.SelectedChanged += delegate
+            {
+                if (loading) return;
+                settings.Dark = themeBox.SelectedIndex == 1;
+                settings.Save();
+                ApplyTheme();
+            };
             cdTextBox.CheckedChanged += delegate { if (!loading) { settings.CdText = cdTextBox.Checked; settings.Save(); } };
             verifyBox.CheckedChanged += delegate { if (!loading) { settings.Verify = verifyBox.Checked; settings.Save(); } };
             testBox.CheckedChanged += delegate { if (!loading) { settings.TestFirst = testBox.Checked; settings.Save(); } };
             ejectBox.CheckedChanged += delegate { if (!loading) { settings.Eject = ejectBox.Checked; settings.Save(); } };
-            darkBox.CheckedChanged += delegate
-            {
-                if (loading) return;
-                settings.Dark = darkBox.Checked;
-                settings.Save();
-                ApplyTheme();
-            };
 
-            options.Controls.AddRange(new Control[] { optionsTitle, speedLabel, speedBox, gapLabel, gapBox, languageLabel, languageBox, cdTextBox, verifyBox, testBox, ejectBox, darkBox });
+            // labels as wide as their text, so the info icon right after them is never covered
+            foreach (Label label in new Label[] { speedLabel, gapLabel, languageLabel, themeLabel, cdTextLabel, verifyLabel, testLabel, ejectLabel })
+                label.AutoSize = true;
+
+            options.Controls.AddRange(new Control[] {
+                optionsTitle, closeOptions, speedLabel, speedBox, gapLabel, gapBox, languageLabel, languageBox, themeLabel, themeBox,
+                cdTextLabel, cdTextBox, verifyLabel, verifyBox, testLabel, testBox, ejectLabel, ejectBox });
         }
 
         void ToggleOptions()
@@ -273,7 +294,38 @@ namespace Platter.Windows
             settings.OptionsOpen = !settings.OptionsOpen;
             settings.Save();
             ClientSize = new Size(settings.OptionsOpen ? MainWidth + OptionsWidth : MainWidth, WindowHeight);
-            ApplyTexts();
+            gear.Pressed = settings.OptionsOpen;
+            gear.Invalidate();
+        }
+
+        /// <summary>
+        /// The status card shows one thing at a time: while burning, the progress; after a result or a problem, that
+        /// message first; otherwise the disc first and the status under it.
+        /// </summary>
+        void RefreshCard()
+        {
+            Theme t = T;
+            if (busy)
+            {
+                card.Action = "";
+                card.SetState(StatusCard.Kind.Neutral, status.Text, note.Text);
+                card.Progress = progress;
+                return;
+            }
+            card.Progress = -1;
+            bool missing = ToolInstaller.Missing && !installing;
+            card.Action = missing ? L.S("Download (4 MB)", "İndir (4 MB)") : "";
+
+            bool statusLoud = status.ForeColor == t.Danger || status.ForeColor == t.Success;
+            StatusCard.Kind kind = StatusCard.Kind.Neutral;
+            if (discLabel.ForeColor == t.Danger || status.ForeColor == t.Danger) kind = StatusCard.Kind.Danger;
+            else if (status.ForeColor == t.Success || (disc.Kind == DiscKind.Blank && discLabel.ForeColor == t.Success)) kind = StatusCard.Kind.Success;
+
+            string first = statusLoud || discLabel.Text.Length == 0 ? status.Text : discLabel.Text;
+            string second = statusLoud || discLabel.Text.Length == 0 ? discLabel.Text : status.Text;
+            if (note.Text.Length > 0) second = second.Length > 0 ? second + " " + note.Text : note.Text;
+            if (first.Length == 0) { first = second; second = ""; }
+            card.SetState(kind, first, second);
         }
 
         /// <summary>Colours every control for the light or dark theme.</summary>
@@ -285,21 +337,11 @@ namespace Platter.Windows
             options.BackColor = t.Back;
             foreach (Label l in new Label[] { nameLabel, driveLabel })
                 l.ForeColor = t.Muted;
-            foreach (Label l in new Label[] { optionsTitle, speedLabel, gapLabel, languageLabel })
+            foreach (Label l in new Label[] { optionsTitle, speedLabel, gapLabel, languageLabel, themeLabel, cdTextLabel, verifyLabel, testLabel, ejectLabel })
                 l.ForeColor = t.Text;
-            note.ForeColor = t.Faint;
-            foreach (TextBox box in new TextBox[] { nameBox })
-            {
-                box.BorderStyle = BorderStyle.FixedSingle;
-                box.BackColor = t.Surface;
-                box.ForeColor = t.Text;
-            }
-            foreach (ComboBox box in new ComboBox[] { drives, speedBox, gapBox, languageBox })
-            {
-                box.FlatStyle = FlatStyle.Flat;
-                box.BackColor = t.Dark ? t.Surface : t.Raised; // flat combo boxes have no border, so they need a fill to read as fields
-                box.ForeColor = t.Text;
-            }
+            nameBox.BorderStyle = BorderStyle.FixedSingle;
+            nameBox.BackColor = t.Surface;
+            nameBox.ForeColor = t.Text;
             foreach (Button b in new Button[] { addButton, sortButton, clearButton })
             {
                 b.FlatStyle = FlatStyle.Flat;
@@ -311,19 +353,6 @@ namespace Platter.Windows
                 b.Font = new Font("Segoe UI", 9f);
                 b.Cursor = Cursors.Hand;
             }
-            foreach (CheckBox box in new CheckBox[] { cdTextBox, verifyBox, testBox, ejectBox, darkBox })
-            {
-                box.FlatStyle = FlatStyle.Flat;
-                box.FlatAppearance.BorderColor = t.Faint;
-                box.FlatAppearance.CheckedBackColor = t.Surface;
-                box.BackColor = t.Back;
-                box.ForeColor = t.Text;
-            }
-            optionsLink.LinkColor = t.Muted;
-            optionsLink.ActiveLinkColor = t.Text;
-            toolsLink.LinkColor = t.Accent;
-            toolsLink.ActiveLinkColor = t.Text;
-            toolsLink.BackColor = t.Back;
             burn.BackColor = t.Primary;
             burn.ForeColor = t.PrimaryText;
             burn.FlatAppearance.MouseOverBackColor = t.Dark ? Color.White : Color.FromArgb(60, 61, 66);
@@ -331,11 +360,14 @@ namespace Platter.Windows
             drop.Invalidate();
             list.SetTheme(t);
             capBar.SetTheme(t);
-            bar.SetTheme(t);
+            foreach (Widget w in new Widget[] { drives, card, gear, closeOptions, speedBox, gapBox, languageBox, themeBox, cdTextBox, verifyBox, testBox, ejectBox })
+                w.SetTheme(t);
+            gear.Pressed = settings.OptionsOpen;
             foreach (InfoIcon icon in infos.Values) icon.SetTheme(t);
             Theme.TitleBar(this, t.Dark);
             if (!checking && !busy) ShowDisc();
             UpdateStatus();
+            RefreshCard();
             Invalidate(true);
         }
 
@@ -349,56 +381,56 @@ namespace Platter.Windows
             sortButton.Text = L.S("Sort A-Z", "A-Z sırala");
             clearButton.Text = L.S("Clear list", "Listeyi temizle");
             driveLabel.Text = L.S("Drive", "Sürücü");
-            optionsLink.Text = L.S("Options", "Seçenekler") + (settings.OptionsOpen ? "  ◂" : "  ▸");
-            toolsLink.Text = L.S("Download (4 MB)", "İndir (4 MB)");
-            tips.SetToolTip(toolsLink, L.S(
-                "Downloads cdrecord, the program that writes the disc, from the InfraRecorder package on SourceForge. The file is checked against a fixed SHA-256 checksum. Nothing is installed on Windows; the tool goes to your AppData folder.",
-                "Diski yazan program olan cdrecord'u SourceForge'daki InfraRecorder paketinden indirir. Dosya sabit bir SHA-256 özetiyle kontrol edilir. Windows'a kurulum yapılmaz; araç AppData klasörüne konur."));
+            tips.SetToolTip(gear, L.S("Options", "Seçenekler"));
+            tips.SetToolTip(closeOptions, L.S("Close options", "Seçenekleri kapat"));
+            tips.SetToolTip(card, ToolInstaller.Missing ? L.S(
+                "Download fetches cdrecord, the program that writes the disc, from the InfraRecorder package on SourceForge. The file is checked against a fixed SHA-256 checksum. Nothing is installed on Windows; the tool goes to your AppData folder.",
+                "İndir, diski yazan program olan cdrecord'u SourceForge'daki InfraRecorder paketinden indirir. Dosya sabit bir SHA-256 özetiyle kontrol edilir. Windows'a kurulum yapılmaz; araç AppData klasörüne konur.") : "");
             if (!busy) burn.Text = L.S("Burn", "Yaz");
 
             optionsTitle.Text = L.S("Options", "Seçenekler");
             speedLabel.Text = L.S("Disc write speed", "Diske yazma hızı");
             gapLabel.Text = L.S("Pause between tracks", "Parçalar arası geçiş süresi");
             languageLabel.Text = L.S("App language", "Uygulama dili");
-            cdTextBox.Text = L.S("Track titles (CD-Text)", "Şarkı isimleri (CD-Text)");
-            verifyBox.Text = L.S("Verify after burning", "Yazınca doğrula");
-            testBox.Text = L.S("Test run first", "Önce deneme yazması");
-            ejectBox.Text = L.S("Eject when done", "Bitince CD'yi çıkar");
-            darkBox.Text = L.S("Dark appearance", "Koyu görünüm");
+            themeLabel.Text = L.S("Appearance", "Görünüm");
+            cdTextLabel.Text = L.S("Track titles (CD-Text)", "Şarkı isimleri (CD-Text)");
+            verifyLabel.Text = L.S("Verify after burning", "Yazınca doğrula");
+            testLabel.Text = L.S("Test run first", "Önce deneme yazması");
+            ejectLabel.Text = L.S("Eject when done", "Bitince CD'yi çıkar");
 
             Explain(speedLabel, L.S(
                 "How fast the CD is written. Slower burns are read more reliably by old or fussy players; faster burns take less time. 10x is a good balance.",
                 "CD'nin ne kadar hızlı yazılacağı. Yavaş yazılan diskler eski ya da hassas çalarlarda daha iyi okunur; hızlı yazma daha kısa sürer. 10x çoğu durumda iyi bir denge."));
             Explain(gapLabel, L.S(
-                "Silence added between tracks. 0 seconds lets live albums and mixes flow without a break. The silence also takes up space on the disc.",
-                "Şarkıların arasına eklenen sessizlik. 0 saniye, canlı albümlerde ve mix'lerde şarkıların kesintisiz akmasını sağlar. Sessizlik de diskte yer kaplar."));
+                "Seconds of silence added between tracks. 0 lets live albums and mixes flow without a break. The silence also takes up space on the disc.",
+                "Şarkıların arasına eklenen sessizlik, saniye olarak. 0, canlı albümlerde ve mix'lerde şarkıların kesintisiz akmasını sağlar. Sessizlik de diskte yer kaplar."));
             Explain(languageLabel, L.S(
                 "The language of Platter's own buttons and messages. It doesn't change the titles written to the disc.",
                 "Platter'ın düğme ve mesaj dili. Diske yazılan şarkı adlarını değiştirmez."));
-            Explain(cdTextBox, L.S(
+            Explain(themeLabel, L.S(
+                "Light or dark colours. At first it follows the Windows setting.",
+                "Açık ya da koyu renkler. İlk açılışta Windows'un ayarına göre seçilir."));
+            Explain(cdTextLabel, L.S(
                 "Writes the disc name, artists and track titles to the disc. Players that support CD-Text (many car stereos and hi-fis) show them; others show track numbers. Accents are simplified (é becomes e).",
                 "Disk adını, sanatçıları ve şarkı adlarını diske yazar. CD-Text destekleyen çalarlar (birçok araba teybi ve müzik seti) bunları gösterir; diğerleri parça numarası gösterir. Türkçe harfler sadeleşir (ş, s olur)."));
-            Explain(verifyBox, L.S(
+            Explain(verifyLabel, L.S(
                 "When burning is done, reads the whole disc back and compares it with your files byte by byte. Takes a few minutes, but you know right away if the disc is bad.",
                 "Yazma bitince diskin tamamını geri okuyup dosyalarınla bayt bayt karşılaştırır. Birkaç dakika sürer ama hatalı bir diski hemen anlarsın."));
-            Explain(testBox, L.S(
+            Explain(testLabel, L.S(
                 "Rehearses the whole burn with the laser off before the real one. If something is wrong, the disc stays blank instead of being wasted. Doubles the time.",
                 "Gerçek yazmadan önce her şeyi lazer kapalıyken prova eder. Bir sorun çıkarsa disk boş kalır, çöpe gitmez. Süreyi iki katına çıkarır."));
-            Explain(ejectBox, L.S(
+            Explain(ejectLabel, L.S(
                 "Opens the drive's tray when everything is finished.",
                 "İş bitince sürücünün tepsisini açar."));
-            Explain(darkBox, L.S(
-                "Shows Platter in dark colours. At first it follows the Windows setting.",
-                "Platter'ı koyu renklerle gösterir. İlk açılışta Windows'un ayarına göre seçilir."));
 
             loading = true;
-            Fill(speedBox, new string[] { L.S("Automatic", "Otomatik"), "4x", "8x", L.S("10x (recommended)", "10x (önerilen)"), "16x", "24x" },
-                 Math.Max(0, Array.IndexOf(Settings.Speeds, settings.Speed)));
+            speedBox.SetItems(new string[] { L.S("Auto", "Oto"), "4x", "8x", "10x", "16x", "24x" }, Math.Max(0, Array.IndexOf(Settings.Speeds, settings.Speed)));
             string[] gaps = new string[Settings.MaxGap + 1];
-            for (int i = 0; i <= Settings.MaxGap; i++)
-                gaps[i] = i + L.S(i == 1 ? " second" : " seconds", " saniye");
-            Fill(gapBox, gaps, Math.Max(0, Math.Min(Settings.MaxGap, settings.GapSeconds)));
-            Fill(languageBox, new string[] { "English", "Türkçe" }, settings.Language == "tr" ? 1 : 0);
+            gaps[0] = L.S("0 s", "0 sn");
+            for (int i = 1; i <= Settings.MaxGap; i++) gaps[i] = i.ToString();
+            gapBox.SetItems(gaps, Math.Max(0, Math.Min(Settings.MaxGap, settings.GapSeconds)));
+            languageBox.SetItems(new string[] { "English", "Türkçe" }, settings.Language == "tr" ? 1 : 0);
+            themeBox.SetItems(new string[] { L.S("Light", "Açık"), L.S("Dark", "Koyu") }, settings.Dark ? 1 : 0);
             loading = false;
 
             drop.Title = L.S("Drop music here", "Müzikleri buraya bırak");
@@ -408,23 +440,18 @@ namespace Platter.Windows
             UpdateCapacity();
             UpdateStatus();
             if (!checking && !busy) ShowDisc();
+            RefreshCard();
         }
 
         // Puts the setting's description on its info icon and on the setting itself.
         void Explain(Control setting, string text)
         {
             InfoIcon icon = infos[setting];
-            Size size = setting is CheckBox ? setting.PreferredSize : TextRenderer.MeasureText(setting.Text, setting.Font);
-            icon.Location = new Point(setting.Left + size.Width + (setting is CheckBox ? 2 : 4), setting.Top + (setting is CheckBox ? 3 : 2));
+            Size size = TextRenderer.MeasureText(setting.Text, setting.Font);
+            icon.Location = new Point(setting.Left + size.Width + 2, setting.Top + (setting.Height - icon.Height) / 2);
+            icon.BringToFront();
             tips.SetToolTip(icon, text);
             tips.SetToolTip(setting, text);
-        }
-
-        static void Fill(ComboBox box, string[] items, int selected)
-        {
-            box.Items.Clear();
-            box.Items.AddRange(items);
-            box.SelectedIndex = selected;
         }
 
         // ---------- the track list ----------
@@ -677,7 +704,6 @@ namespace Platter.Windows
 
         void ShowDisc()
         {
-            toolsLink.Visible = ToolInstaller.Missing && !installing;
             discLabel.ForeColor = T.Danger;
             if (ToolInstaller.Missing)
             {
@@ -702,7 +728,7 @@ namespace Platter.Windows
                     break;
                 case DiscKind.Error:
                     if (disc.Detail == "tools")
-                        discLabel.Text = L.S("The CD writing tool is missing. Use Download next to the drive.", "CD yazma aracı yok. Sürücünün yanındaki İndir'i kullan.");
+                        discLabel.Text = L.S("The CD writing tool is missing. Use Download.", "CD yazma aracı yok. İndir'i kullan.");
                     else if (disc.Detail == "match")
                         discLabel.Text = L.S("Couldn't identify the drive.", "Sürücü tanınamadı.");
                     else if (disc.Detail == "timeout")
@@ -723,7 +749,6 @@ namespace Platter.Windows
         {
             if (busy || installing) return;
             installing = true;
-            toolsLink.Visible = false;
             discLabel.Text = "";
             SetStatus(L.S("Downloading the CD writing tool…", "CD yazma aracı indiriliyor…"), T.Text);
             ThreadPool.QueueUserWorkItem(delegate
@@ -863,7 +888,7 @@ namespace Platter.Windows
             string text;
             switch (result.Problem)
             {
-                case "tools": text = L.S("The CD writing tool is missing. Use Download next to the drive.", "CD yazma aracı yok. Sürücünün yanındaki İndir'i kullan."); break;
+                case "tools": text = L.S("The CD writing tool is missing. Use Download.", "CD yazma aracı yok. İndir'i kullan."); break;
                 case "match": text = L.S("Couldn't identify the drive.", "Sürücü tanınamadı."); break;
                 case "decode": text = L.S("Couldn't prepare the tracks.", "Parçalar hazırlanamadı."); break;
                 case "test":
@@ -895,13 +920,14 @@ namespace Platter.Windows
             drives.Enabled = !on && drives.Items.Count > 0 && drives.Items[0] is DriveItem;
             burn.Cursor = on ? Cursors.Default : Cursors.Hand; // stays enabled so it keeps readable; OnBurn ignores clicks while busy
             burn.Text = on ? L.S("Burning…", "Yazılıyor…") : L.S("Burn", "Yaz");
-            bar.Visible = on;
+            gear.Enabled = !on;
+            progress = on ? fraction : -1;
             if (on)
             {
-                SetStatus(text, T.Text);
-                bar.SetValue(fraction, false);
                 note.Text = L.S("Don't unplug the drive or let the computer sleep.", "Sürücüyü çıkarma, bilgisayarı uykuya alma.");
+                SetStatus(text, T.Text);
             }
+            RefreshCard();
         }
     }
 }

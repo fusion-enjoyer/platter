@@ -12,6 +12,8 @@ namespace Platter.Windows
         public bool Dark;
         public Color Back, Surface, Raised, Text, Muted, Faint, Border, Hover, Selection, SelectionText;
         public Color Accent, Danger, Success, Warning, Primary, PrimaryText, Track;
+        /// <summary>Soft backgrounds for the status card.</summary>
+        public Color SuccessBack, DangerBack, NeutralBack;
 
         public static readonly Theme Light = new Theme
         {
@@ -33,6 +35,9 @@ namespace Platter.Windows
             Primary = Color.FromArgb(32, 33, 36),
             PrimaryText = Color.White,
             Track = Color.FromArgb(230, 231, 234),
+            SuccessBack = Color.FromArgb(232, 245, 233),
+            DangerBack = Color.FromArgb(253, 236, 234),
+            NeutralBack = Color.FromArgb(244, 245, 247),
         };
 
         public static readonly Theme DarkTheme = new Theme
@@ -55,6 +60,9 @@ namespace Platter.Windows
             Primary = Color.FromArgb(236, 236, 238),
             PrimaryText = Color.FromArgb(30, 31, 34),
             Track = Color.FromArgb(58, 60, 66),
+            SuccessBack = Color.FromArgb(30, 52, 36),
+            DangerBack = Color.FromArgb(64, 34, 34),
+            NeutralBack = Color.FromArgb(44, 45, 50),
         };
 
         /// <summary>True when Windows is set to dark mode for apps.</summary>
