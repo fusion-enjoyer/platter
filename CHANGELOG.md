@@ -11,7 +11,7 @@ All notable changes are listed here. The format follows [Keep a Changelog](https
 - The disc name box, the list, the list buttons and Burn have rounded corners like the rest.
 
 ### Added
-- A shortcuts window (F1, the button at the bottom of the options, or the keyboard icon in the trim panel) lists what the keyboard and mouse can do. Ctrl+O adds music files.
+- A shortcuts window (F1, the button at the bottom of the options and of the trim panel, or the keyboard icon in the trim panel header) lists what the keyboard and mouse can do. Ctrl+O adds music files.
 - Trimming: each track has scissors that open a trim panel with its waveform, draggable start and end handles, start/end fields, "Play start" / "Play end", "Find silence", a 2-second fade-out and Reset. The source files are never changed; only the audio written to the disc is cut. Trimmed times are shown in the accent colour.
 - The trim waveform zooms with the mouse wheel around the pointer (down to 2 seconds), moves with Shift+wheel, and shows the whole track again on double-click; the times under it follow the visible stretch.
 - The waveform draws the average loudness (RMS) inside the peaks, so loud, compressed songs still show their shape.

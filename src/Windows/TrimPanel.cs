@@ -225,6 +225,7 @@ namespace Platter.Windows
         readonly Label title = new Label();
         readonly IconButton close = new IconButton();
         readonly IconButton keys = new IconButton();
+        readonly RoundButton shortcuts = new RoundButton();
         readonly Label subtitle = new Label();
         readonly WaveView wave = new WaveView();
         readonly Label zero = new Label(), full = new Label();
@@ -267,6 +268,9 @@ namespace Platter.Windows
             keys.GlyphSize = 11f;
             keys.Outlined = false;
             keys.Click += delegate { if (ShortcutsRequested != null) ShortcutsRequested(this, EventArgs.Empty); };
+            shortcuts.SetBounds(24, 456, 252, 30);
+            shortcuts.Font = new Font("Segoe UI", 9f);
+            shortcuts.Click += delegate { if (ShortcutsRequested != null) ShortcutsRequested(this, EventArgs.Empty); };
             subtitle.SetBounds(24, 44, 252, 20);
 
             wave.SetBounds(24, 72, 252, 96);
@@ -333,7 +337,7 @@ namespace Platter.Windows
             apply.Font = new Font("Segoe UI", 10f, FontStyle.Bold);
             apply.Click += delegate { Apply(); };
 
-            Controls.AddRange(new Control[] { title, close, keys, subtitle, wave, zero, full, startLabel, endLabel, startField, endField,
+            Controls.AddRange(new Control[] { title, close, keys, shortcuts, subtitle, wave, zero, full, startLabel, endLabel, startField, endField,
                                               playStart, playEnd, findSilence, reset, fadeLabel, fadeBox, fadeInfo, result, apply });
             Paint += delegate(object s, PaintEventArgs e)
             {
@@ -350,7 +354,7 @@ namespace Platter.Windows
             BackColor = t.Back;
             foreach (Label l in new Label[] { title, fadeLabel, result }) l.ForeColor = t.Text;
             foreach (Label l in new Label[] { subtitle, zero, full, startLabel, endLabel }) l.ForeColor = t.Muted;
-            foreach (Widget w in new Widget[] { close, keys, wave, startField, endField, playStart, playEnd, findSilence, reset, fadeBox, apply }) w.SetTheme(t);
+            foreach (Widget w in new Widget[] { close, keys, shortcuts, wave, startField, endField, playStart, playEnd, findSilence, reset, fadeBox, apply }) w.SetTheme(t);
             fadeInfo.SetTheme(t);
             Invalidate(true);
         }
@@ -366,6 +370,7 @@ namespace Platter.Windows
             reset.Text = L.S("Reset", "Sıfırla");
             fadeLabel.Text = L.S("Fade out at the end (2 s)", "Sonda yumuşak geçiş (2 sn)");
             apply.Text = L.S("Apply", "Uygula");
+            shortcuts.Text = L.S("Keyboard and mouse shortcuts  (F1)", "Klavye ve fare kısayolları  (F1)");
             string fadeText = L.S(
                 "Lowers the volume to silence over the last 2 seconds, so a track cut in the middle of the music doesn't stop abruptly.",
                 "Son 2 saniyede sesi yavaşça sıfıra indirir; müziğin ortasından kesilen bir şarkı aniden kopmaz.");

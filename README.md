@@ -32,7 +32,7 @@ Nothing is written before you confirm, and the confirmation says exactly what wi
 
 ## Options
 
-Click the gear button next to **Burn**; the options open in a column on the right. Hover a setting or its ⓘ icon to see what it does. **F1** (or the shortcuts button at the bottom of the options, or the keyboard icon in the trim panel) lists every keyboard and mouse shortcut. Your choices are remembered in `%APPDATA%\Platter\settings.ini`.
+Click the gear button next to **Burn**; the options open in a column on the right. Hover a setting or its ⓘ icon to see what it does. **F1** (or the shortcuts button at the bottom of the options and of the trim panel, or the keyboard icon in the trim panel header) lists every keyboard and mouse shortcut. Your choices are remembered in `%APPDATA%\Platter\settings.ini`.
 
 | Option | Values | Default | What it does |
 |---|---|---|---|

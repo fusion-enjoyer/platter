@@ -32,7 +32,7 @@ Onay vermeden hiçbir şey yazılmaz; onay penceresi neyin nereye yazılacağın
 
 ## Seçenekler
 
-**Yaz**'ın yanındaki dişli düğmeye tıkla; seçenekler sağda bir sütun olarak açılır. Bir ayarın ne yaptığını görmek için üstüne ya da yanındaki ⓘ simgesine gel. **F1** (ya da seçeneklerin altındaki kısayollar düğmesi veya kesme panelindeki klavye simgesi) tüm klavye ve fare kısayollarını gösterir. Seçimlerin `%APPDATA%\Platter\settings.ini` dosyasında hatırlanır.
+**Yaz**'ın yanındaki dişli düğmeye tıkla; seçenekler sağda bir sütun olarak açılır. Bir ayarın ne yaptığını görmek için üstüne ya da yanındaki ⓘ simgesine gel. **F1** (ya da seçeneklerin ve kesme panelinin altındaki kısayollar düğmesi veya kesme paneli başlığındaki klavye simgesi) tüm klavye ve fare kısayollarını gösterir. Seçimlerin `%APPDATA%\Platter\settings.ini` dosyasında hatırlanır.
 
 | Seçenek | Değerler | Varsayılan | Ne yapar |
 |---|---|---|---|
