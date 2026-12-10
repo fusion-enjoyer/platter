@@ -16,6 +16,9 @@ A tiny desktop tool that burns a folder of FLAC/WAV files to a standard audio CD
 | 4 | Options (speed, CD-Text on/off, verify, test run, gap, eject, language), polish, screenshots | planned |
 | 5 | Linux front end over the same Core | later |
 | - | Track order inside Platter: see the list, drag to reorder, leave tracks out (requested by the maintainer) | wanted |
+| - | Editable disc name: the album title (and album artist) written as CD-Text, prefilled from tags or the folder name (requested by the maintainer) | wanted |
+| - | Drop single files, not only folders; every drop adds to the list, from any folder (today a dropped file loads its whole folder) (requested by the maintainer) | wanted |
+| - | Show the space left: how many minutes remain on the disc after this album, ideally as a small capacity bar that warns before it overflows (requested by the maintainer) | wanted |
 | - | More input formats: MP3, M4A/AAC first (most people have these), then others as far as practical. On Windows, Media Foundation decodes MP3 and AAC without extra downloads; Linux will need a decoder such as ffmpeg (requested by the maintainer) | wanted |
 
 ## Hard constraints
