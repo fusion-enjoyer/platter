@@ -7,18 +7,27 @@ using Platter.Core;
 
 namespace Platter.Windows
 {
-    /// <summary>The track's waveform with two handles: the grey parts at either end are cut.</summary>
+    /// <summary>
+    /// The track's waveform with two handles: the grey parts at either end are cut. The mouse wheel zooms around the
+    /// pointer, Shift+wheel (or the wheel when fully zoomed in) scrolls sideways.
+    /// </summary>
     public class WaveView : Widget
     {
+        const long MinView = 44100 * 2; // the closest zoom shows two seconds
+
         Waveform wave;
-        long start, end; // CD samples cut at each end
-        int dragging;    // 0 none, 1 start handle, 2 end handle
+        long start, end;           // CD samples cut at each end
+        long viewStart, viewFrames; // the visible stretch
+        int dragging;              // 0 none, 1 start handle, 2 end handle
         public bool FadeOut;
 
         public event EventHandler Changed;
+        /// <summary>Raised when zooming or scrolling changed the visible stretch.</summary>
+        public event EventHandler ViewChanged;
 
         public WaveView()
         {
+            SetStyle(ControlStyles.Selectable, true);
             Cursor = Cursors.Default;
         }
 
@@ -27,11 +36,17 @@ namespace Platter.Windows
             wave = w;
             start = cutStart;
             end = cutEnd;
+            viewStart = 0;
+            viewFrames = w == null ? 0 : w.Frames;
             Invalidate();
+            RaiseView();
         }
 
         public long CutStart { get { return start; } }
         public long CutEnd { get { return end; } }
+        public long ViewStart { get { return viewStart; } }
+        public long ViewEnd { get { return viewStart + viewFrames; } }
+        public bool Zoomed { get { return wave != null && viewFrames < wave.Frames; } }
 
         public void SetCuts(long cutStart, long cutEnd)
         {
@@ -45,18 +60,64 @@ namespace Platter.Windows
 
         float X(long frame)
         {
-            return wave == null || wave.Frames == 0 ? 0 : 6 + (Width - 12) * (float)frame / wave.Frames;
+            if (wave == null || viewFrames <= 0) return 0;
+            return 6 + (Width - 12) * (float)(frame - viewStart) / viewFrames;
         }
 
         long Frame(int x)
         {
             if (wave == null) return 0;
-            return (long)Math.Max(0, Math.Min(wave.Frames, (double)(x - 6) / (Width - 12) * wave.Frames));
+            double f = viewStart + (double)(x - 6) / (Width - 12) * viewFrames;
+            return (long)Math.Max(0, Math.Min(wave.Frames, f));
+        }
+
+        void SetView(long from, long frames)
+        {
+            if (wave == null) return;
+            frames = Math.Max(Math.Min(MinView, wave.Frames), Math.Min(wave.Frames, frames));
+            from = Math.Max(0, Math.Min(wave.Frames - frames, from));
+            if (from == viewStart && frames == viewFrames) return;
+            viewStart = from;
+            viewFrames = frames;
+            Invalidate();
+            RaiseView();
+        }
+
+        void RaiseView()
+        {
+            if (ViewChanged != null) ViewChanged(this, EventArgs.Empty);
+        }
+
+        protected override void OnMouseEnter(EventArgs e)
+        {
+            base.OnMouseEnter(e);
+            Form form = FindForm();
+            if (form != null && form.ContainsFocus && !(form.ActiveControl is TextBox)) Focus(); // so the wheel reaches us
+        }
+
+        protected override void OnMouseWheel(MouseEventArgs e)
+        {
+            base.OnMouseWheel(e);
+            if (wave == null || !Enabled) return;
+            int steps = e.Delta / 120;
+            if (steps == 0) steps = Math.Sign(e.Delta);
+            bool pan = (ModifierKeys & Keys.Shift) != 0;
+            if (pan)
+            {
+                SetView(viewStart - steps * viewFrames / 8, viewFrames);
+                return;
+            }
+            long anchor = Frame(e.X);
+            double factor = Math.Pow(0.75, steps); // wheel up zooms in
+            long frames = (long)(viewFrames * factor);
+            double rel = (double)(anchor - viewStart) / Math.Max(1, viewFrames);
+            SetView(anchor - (long)(rel * frames), frames);
         }
 
         protected override void OnMouseDown(MouseEventArgs e)
         {
             base.OnMouseDown(e);
+            Focus();
             if (wave == null || !Enabled) return;
             float a = X(start), b = X(wave.Frames - end);
             dragging = Math.Abs(e.X - a) <= Math.Abs(e.X - b) ? 1 : 2;
@@ -79,6 +140,12 @@ namespace Platter.Windows
             dragging = 0;
         }
 
+        protected override void OnMouseDoubleClick(MouseEventArgs e)
+        {
+            base.OnMouseDoubleClick(e);
+            if (wave != null) SetView(0, wave.Frames); // double-click shows the whole track again
+        }
+
         protected override void OnPaint(PaintEventArgs e)
         {
             Graphics g = e.Graphics;
@@ -90,43 +157,64 @@ namespace Platter.Windows
                 if (wave != null && wave.Peaks.Length > 0)
                 {
                     g.SmoothingMode = SmoothingMode.None;
-                    float mid = Height / 2f, half = Height / 2f - 6;
+                    float mid = Height / 2f, half = Height / 2f - 8;
                     long keepTo = wave.Frames - end;
-                    using (SolidBrush kept = new SolidBrush(theme.Muted))
-                    using (SolidBrush cut = new SolidBrush(theme.Border))
-                    using (SolidBrush fade = new SolidBrush(theme.Faint))
+                    // Peaks in a soft colour, the average loudness (RMS) inside them in a stronger one: loud,
+                    // compressed songs then still show their verses, choruses and drops instead of a solid block.
+                    using (SolidBrush peakBrush = new SolidBrush(theme.Dark ? theme.Raised : theme.Track))
+                    using (SolidBrush rmsBrush = new SolidBrush(theme.Muted))
+                    using (SolidBrush fadeBrush = new SolidBrush(theme.Faint))
                     {
                         for (int x = 6; x < Width - 6; x++)
                         {
                             long f0 = Frame(x), f1 = Frame(x + 1);
                             int b0 = (int)(f0 / Waveform.BlockFrames), b1 = (int)Math.Max(b0 + 1, f1 / Waveform.BlockFrames);
                             float peak = 0;
-                            for (int i = b0; i < b1 && i < wave.Peaks.Length; i++) peak = Math.Max(peak, wave.Peaks[i]);
-                            float h = Math.Max(1, peak * half);
+                            double squares = 0;
+                            int n = 0;
+                            for (int i = b0; i < b1 && i < wave.Peaks.Length; i++)
+                            {
+                                peak = Math.Max(peak, wave.Peaks[i]);
+                                if (i < wave.Rms.Length) { squares += wave.Rms[i] * wave.Rms[i]; n++; }
+                            }
+                            float rms = n > 0 ? (float)Math.Sqrt(squares / n) : 0;
+                            float scale = 1f;
                             bool inside = f0 >= start && f0 < keepTo;
                             bool fading = FadeOut && inside && f0 > keepTo - Trim.FadeSeconds * 44100L;
-                            if (fading) h *= (float)(keepTo - f0) / (Trim.FadeSeconds * 44100f);
-                            g.FillRectangle(inside ? (fading ? fade : kept) : cut, x, mid - h, 1, Math.Max(1, h * 2));
+                            if (fading) scale = (float)(keepTo - f0) / (Trim.FadeSeconds * 44100f);
+                            float hp = Math.Max(1, peak * half * scale);
+                            float hr = Math.Max(1, Math.Min(1f, rms * 1.4f) * half * scale);
+                            g.FillRectangle(peakBrush, x, mid - hp, 1, hp * 2);
+                            g.FillRectangle(fading ? fadeBrush : rmsBrush, x, mid - hr, 1, hr * 2);
                         }
                     }
                     g.SmoothingMode = SmoothingMode.AntiAlias;
                     g.SetClip(p);
-                    using (SolidBrush shade = new SolidBrush(Color.FromArgb(theme.Dark ? 90 : 40, theme.Dark ? Color.Black : Color.Gray)))
+                    using (SolidBrush shade = new SolidBrush(Color.FromArgb(theme.Dark ? 150 : 110, theme.Surface)))
                     {
-                        g.FillRectangle(shade, 0, 0, X(start), Height);
-                        g.FillRectangle(shade, X(keepTo), 0, Width, Height);
+                        g.FillRectangle(shade, 0, 0, Math.Max(0, X(start)), Height);
+                        g.FillRectangle(shade, Math.Min(Width, X(keepTo)), 0, Width, Height);
+                    }
+                    if (Zoomed)
+                    {
+                        // where the visible stretch sits in the whole track
+                        float bx = 8 + (Width - 16) * (float)viewStart / wave.Frames;
+                        float bw = Math.Max(6, (Width - 16) * (float)viewFrames / wave.Frames);
+                        using (SolidBrush track = new SolidBrush(theme.Border)) g.FillRectangle(track, 8, Height - 6, Width - 16, 3);
+                        using (SolidBrush thumb = new SolidBrush(theme.Accent)) g.FillRectangle(thumb, bx, Height - 6, bw, 3);
                     }
                     g.ResetClip();
                     using (SolidBrush handle = new SolidBrush(theme.Accent))
                     {
                         foreach (float hx in new float[] { X(start), X(keepTo) })
                         {
+                            if (hx < 0 || hx > Width) continue; // outside the zoomed view
                             g.FillRectangle(handle, hx - 1, 0, 2.5f, Height);
                             using (GraphicsPath knob = Draw.Rounded(new RectangleF(hx - 5, mid - 9, 10, 18), 3)) g.FillPath(handle, knob);
                         }
                     }
                 }
-                using (Pen pen = new Pen(theme.Border)) g.DrawPath(pen, p);
+                using (Pen pen = new Pen(Focused ? theme.Faint : theme.Border)) g.DrawPath(pen, p);
             }
         }
     }
@@ -159,6 +247,8 @@ namespace Platter.Windows
         /// <summary>Raised after Apply changed the track.</summary>
         public event EventHandler Applied;
         public event EventHandler CloseRequested;
+        /// <summary>Raised when Reset removed the track's cut; the panel stays open.</summary>
+        public event EventHandler Reverted;
 
         public TrimPanel(ToolTip sharedTips)
         {
@@ -174,6 +264,7 @@ namespace Platter.Windows
 
             wave.SetBounds(24, 72, 252, 96);
             wave.Changed += delegate { ShowCuts(); };
+            wave.ViewChanged += delegate { ShowRange(); };
             zero.SetBounds(24, 170, 80, 16);
             full.SetBounds(196, 170, 80, 16);
             full.TextAlign = ContentAlignment.TopRight;
@@ -207,7 +298,19 @@ namespace Platter.Windows
                 Trim.FindSilence(shape, out s, out e);
                 wave.SetCuts(s, e);
             };
-            reset.Click += delegate { fadeBox.Checked = false; wave.SetCuts(0, 0); };
+            reset.Click += delegate
+            {
+                // Reset takes the cut off the track at once, so the list shows it as untouched again.
+                fadeBox.Checked = false;
+                wave.SetCuts(0, 0);
+                if (track != null && track.Trimmed)
+                {
+                    track.TrimStart = 0;
+                    track.TrimEnd = 0;
+                    track.FadeOut = false;
+                    if (Reverted != null) Reverted(this, EventArgs.Empty);
+                }
+            };
 
             fadeLabel.SetBounds(24, 340, 210, 22);
             fadeLabel.AutoSize = true;
@@ -263,7 +366,7 @@ namespace Platter.Windows
             tips.SetToolTip(fadeInfo, fadeText);
             tips.SetToolTip(fadeLabel, fadeText);
             tips.SetToolTip(findSilence, L.S("Moves the handles to where the sound starts and ends.", "Tutamakları sesin başladığı ve bittiği yere koyar."));
-            tips.SetToolTip(wave, L.S("Drag the orange handles. The grey parts are cut; your file is not changed.", "Turuncu tutamakları sürükle. Gri kısımlar kesilir; dosyan değişmez."));
+            tips.SetToolTip(wave, L.S("Drag the orange handles; the dimmed parts are cut and your file is not changed. Scroll to zoom, Shift+scroll to move, double-click to see the whole track.", "Turuncu tutamakları sürükle; soluk kısımlar kesilir, dosyan değişmez. Tekerlekle yakınlaştır, Shift+tekerlekle kaydır, çift tıklayınca şarkının tamamını gör."));
             if (track != null) ShowHeader();
             ShowCuts();
         }
@@ -304,8 +407,21 @@ namespace Platter.Windows
         void ShowHeader()
         {
             subtitle.Text = number + " · " + track.Title + " · " + L.S("full length ", "asıl süre ") + Trim.Format(track.CdSamples).Split('.')[0];
-            zero.Text = "0:00";
-            full.Text = Trim.Format(shape != null ? shape.Frames : track.CdSamples).Split('.')[0];
+            ShowRange();
+        }
+
+        // The times under the waveform: the whole track, or the zoomed stretch with tenths of a second.
+        void ShowRange()
+        {
+            if (shape == null)
+            {
+                zero.Text = "0:00";
+                full.Text = track != null ? Trim.Format(track.CdSamples).Split('.')[0] : "";
+                return;
+            }
+            bool zoomed = wave.Zoomed;
+            zero.Text = zoomed ? Trim.Format(wave.ViewStart) : "0:00";
+            full.Text = zoomed ? Trim.Format(wave.ViewEnd) : Trim.Format(shape.Frames).Split('.')[0];
         }
 
         void SetReady(bool ready)
@@ -320,7 +436,6 @@ namespace Platter.Windows
             startField.Box.Text = Trim.Format(wave.CutStart);
             endField.Box.Text = Trim.Format(shape.Frames - wave.CutEnd);
             updating = false;
-            full.Text = Trim.Format(shape.Frames).Split('.')[0];
             long kept = shape.Frames - wave.CutStart - wave.CutEnd;
             long saved = shape.Frames - kept;
             result.Text = L.S("New length ", "Yeni süre ") + Trim.Format(kept) +

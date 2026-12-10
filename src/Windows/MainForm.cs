@@ -114,6 +114,7 @@ namespace Platter.Windows
             trimPanel.Visible = false;
             trimPanel.Applied += delegate { ShowList(); CloseTrim(); };
             trimPanel.CloseRequested += delegate { CloseTrim(); };
+            trimPanel.Reverted += delegate { ShowList(); };
             list.TrimRequested += delegate(int index) { OpenTrim(index); };
             FormClosed += delegate { TrimCache.Clear(); };
 

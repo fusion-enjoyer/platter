@@ -11,8 +11,10 @@ namespace Platter.Core
     public class Waveform
     {
         public const int BlockFrames = 441; // 10 ms at 44.1 kHz
-        /// <summary>Loudest sample in each block, 0 to 1.</summary>
+        /// <summary>Loudest sample in each block, 0 to 1. Used to find silence.</summary>
         public float[] Peaks = new float[0];
+        /// <summary>Average loudness (RMS) of each block, 0 to 1. Drawn inside the peaks so loud masters still show their shape.</summary>
+        public float[] Rms = new float[0];
         /// <summary>Exact length in CD samples.</summary>
         public long Frames;
 
@@ -25,6 +27,7 @@ namespace Platter.Core
                 long frames = Math.Max(0, (input.Length - 44) / 4);
                 w.Frames = frames;
                 w.Peaks = new float[(frames + BlockFrames - 1) / BlockFrames];
+                w.Rms = new float[w.Peaks.Length];
                 input.Position = 44;
                 byte[] block = new byte[BlockFrames * 4];
                 for (int b = 0; b < w.Peaks.Length; b++)
@@ -36,13 +39,18 @@ namespace Platter.Core
                         if (n <= 0) break;
                         got += n;
                     }
-                    int peak = 0;
+                    int peak = 0, count = 0;
+                    double squares = 0;
                     for (int i = 0; i + 1 < got; i += 2)
                     {
-                        int v = Math.Abs((int)(short)(block[i] | (block[i + 1] << 8)));
+                        int s = (short)(block[i] | (block[i + 1] << 8));
+                        int v = Math.Abs(s);
                         if (v > peak) peak = v;
+                        squares += (double)s * s;
+                        count++;
                     }
                     w.Peaks[b] = peak / 32768f;
+                    w.Rms[b] = count > 0 ? (float)(Math.Sqrt(squares / count) / 32768.0) : 0f;
                 }
             }
             return w;
