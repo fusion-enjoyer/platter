@@ -66,6 +66,8 @@ src/Windows/
   Burner.cs       prepare, optional laser-off test pass, burn, verify, eject; BuildArguments is the single place that defines the command line
   RawCd.cs        read-only drive access: TOC, raw audio sectors, eject (DeviceIoControl)
   Settings.cs     options saved in %APPDATA%\Platter\settings.ini
+  ToolInstaller.cs  in-app download of flac + cdrecord into %LOCALAPPDATA%\Platter\tools; same URLs and SHA-256 as tools/get-tools.ps1, change both together
+  AssemblyInfo.cs   version number; keep it equal to the release tag
   MfAudio.cs      Media Foundation source reader (decode to float) and Windows property store (tags); registered into Codecs at startup
   Strings.cs      L.S(english, turkish) language switch; L.Percent for "41%" vs "%41"
 tools/            build, get-tools, make-logo scripts
@@ -113,6 +115,12 @@ These save hours; trust them unless you re-verify.
 - Read-back verification works by raw-reading audio sectors (`IOCTL_CDROM_RAW_READ`, `0x2403E`, track mode 2) and comparing with the decoded audio; on the reference drive the read offset was 0. `cdda2wav` misreports the track count on these discs and `readcd -c2scan` hung, so do not rely on them.
 - SourceForge answers PowerShell's `Invoke-WebRequest` with an HTML page; use `curl.exe` and verify the checksum (see `tools/get-tools.ps1`).
 - Hold the drive open for as short a time as possible: every `cdrecord` call spins it up. Check the disc on window activation and on drive change, not on a timer.
+
+## Releasing
+
+1. Set the version in `src/Windows/AssemblyInfo.cs`, move the `Unreleased` items in `CHANGELOG.md` under the new version, and write `docs/release-notes/vX.Y.Z.md` (English and Turkish).
+2. Commit, then push a tag `vX.Y.Z`. `.github/workflows/release.yml` builds, tests, and publishes `Platter.exe` plus its `.sha256` with those notes.
+3. The release ships only Platter's own MIT code. The GPL tools are downloaded by the app, not bundled; bundling them would oblige us to ship their source too.
 
 ## Out of scope
 

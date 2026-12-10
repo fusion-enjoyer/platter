@@ -1,10 +1,17 @@
 # Changelog
 
-All notable changes are listed here. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and versions follow [Semantic Versioning](https://semver.org/). Platter has no release yet.
+All notable changes are listed here. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and versions follow [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+## [0.1.0] - 2026-12-10
+
+First public release.
+
 ### Added
+- In-app download of the CD tools (flac, cdrecord) into `%LOCALAPPDATA%\Platter\tools`, checked against pinned SHA-256 checksums.
+- Version information in `Platter.exe`; a release workflow that builds, tests and publishes on a `v*` tag.
+
 - Windows window: drop a music folder or click to choose one; Turkish and English interface.
 - Folder check: reads FLAC and WAV headers, flags files that are not 44.1 kHz / 16-bit stereo, unreadable files, and albums that are too long for a CD.
 - Track titles and artists from FLAC tags (file name as fallback); album title and artist.
@@ -37,6 +44,9 @@ All notable changes are listed here. The format follows [Keep a Changelog](https
 - Options open in a column on the right; each setting has an ⓘ icon (and a tooltip on its name) explaining what it does.
 - Renamed options: "Disc write speed", "Pause between tracks" (0 to 5 seconds), "App language" (English or Türkçe; Türkçe by default on a Turkish Windows, English otherwise).
 - The space-left line is one sentence: "18 tracks, 81:29 minutes in total, 1:33 minutes over the limit" or "... 1:33 minutes of space left".
+
+### Changed
+- The disc artist field is gone: each track has its own artist, and the disc-wide artist is worked out automatically.
 
 ### Not yet
 - Linux.

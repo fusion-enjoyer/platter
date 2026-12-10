@@ -6,7 +6,13 @@
 
 Platter is a small, single-purpose tool for burning an album folder to an audio CD. Drop a folder of music (FLAC, WAV, AIFF, MP3, M4A/AAC, ALAC, WMA, OGG/Opus) on the window, pick your drive, press **Burn**. The result is a standard audio CD that plays in any CD player, with track titles stored as CD-Text where the player supports it.
 
-> **Status:** the Windows version works and has burned real discs that read back bit-identical to their source files. There is no packaged release yet; build it from source (below). Linux is planned.
+> **Status:** version 0.1.0 for Windows 10 and 11. It has burned real discs that read back bit-identical to their source files. Linux is planned.
+
+## Download
+
+Get `Platter.exe` from the [latest release](https://github.com/fusion-enjoyer/platter/releases/latest) and double-click it; there is no installer. On the first start, click **Download** next to the drive list: Platter fetches the two CD tools it uses (`flac` and `cdrecord`, about 6 MB) from their official sources, checks them against fixed checksums, and keeps them in `%LOCALAPPDATA%\Platter\tools`.
+
+Platter isn't code-signed, so Windows may say it is from an unknown publisher: choose **More info → Run anyway**. Each release also has a `Platter.exe.sha256` file to check the download against.
 
 <p align="center">
   <img src="docs/screenshots/en-ready.png" alt="Platter with an album loaded and a blank CD-R in the drive" width="320">
@@ -17,7 +23,7 @@ Platter is a small, single-purpose tool for burning an album folder to an audio 
 
 1. Drop music on the window: a whole album folder, or single files from anywhere. Every drop adds to the list.
 2. Arrange the list: drag a row and the others slide out of its way (or use Alt+Up/Down), click × or press Delete to remove, double-click a title or an artist (or F2) to edit it and Tab to jump to the next field, **Sort A-Z** to order by file name.
-3. Check the disc name and disc artist at the top; they are filled in from the tags or the folder name and written to the disc as CD-Text. Every track has its own artist too, so a mix can name each one. File names like `Artist - Title.wav` are split into artist and title.
+3. Check the disc name at the top; it is filled in from the tags or the folder name and written to the disc as CD-Text. Every track has its own artist, so a mix can name each one; the disc-wide artist is worked out for you (the shared artist, or "Various Artists"). File names like `Artist - Title.wav` are split into artist and title.
 4. Insert a blank CD-R. The bar under the list shows how much of the disc the list will fill and turns red if it doesn't fit.
 5. Press **Burn** and confirm. Platter prepares the tracks, burns the disc, reads it back to check it, and opens the tray.
 
@@ -77,7 +83,7 @@ powershell -File tools\build.ps1
 powershell -File tests\run-tests.ps1
 ```
 
-- `get-tools.ps1` downloads `flac` and `cdrecord` into `tools\bin`.
+- `get-tools.ps1` downloads `flac` and `cdrecord` into `tools\bin` for development (the app can also download them itself).
 - `build.ps1` produces `dist\Platter.exe` (about 75 KB). Run it from `dist`; it finds the tools in `tools\bin`.
 - `run-tests.ps1` builds and runs the tests with synthetic audio; it never touches your drive.
 

@@ -6,7 +6,13 @@
 
 Platter, bir albüm klasörünü ses CD'sine yazmak için yapılmış küçük ve tek işe yarayan bir araçtır. Müzik klasörünü (FLAC, WAV, AIFF, MP3, M4A/AAC, ALAC, WMA, OGG/Opus) pencereye bırak, CD sürücünü seç, **Yaz**'a bas. Ortaya her CD çalarda çalan standart bir ses CD'si çıkar; çalar destekliyorsa şarkı isimleri de CD-Text olarak diskte bulunur.
 
-> **Durum:** Windows sürümü çalışıyor; gerçek disklere yazdı ve bu diskler geri okunduğunda kaynak dosyalarla bit bit aynı çıktı. Henüz hazır paketlenmiş bir sürüm yok; aşağıdaki gibi kaynaktan derlenir. Linux planlanıyor.
+> **Durum:** Windows 10 ve 11 için 0.1.0 sürümü. Gerçek disklere yazdı ve bu diskler geri okunduğunda kaynak dosyalarla bit bit aynı çıktı. Linux planlanıyor.
+
+## İndir
+
+`Platter.exe` dosyasını [son sürüm sayfasından](https://github.com/fusion-enjoyer/platter/releases/latest) indir ve çift tıkla; kurulum yok. İlk açılışta sürücü listesinin yanındaki **İndir**'e tıkla: Platter kullandığı iki CD aracını (`flac` ve `cdrecord`, yaklaşık 6 MB) resmî kaynaklarından indirir, sabit özetlerle kontrol eder ve `%LOCALAPPDATA%\Platter\tools` içinde tutar.
+
+Platter dijital olarak imzalı değil, bu yüzden Windows "bilinmeyen yayıncı" uyarısı verebilir: **Ek bilgi → Yine de çalıştır**'ı seç. Her sürümde indirdiğin dosyayı karşılaştırabileceğin bir `Platter.exe.sha256` dosyası da var.
 
 <p align="center">
   <img src="docs/screenshots/tr-ready.png" alt="Albüm yüklenmiş ve sürücüde boş CD-R olan Platter" width="320">
@@ -17,7 +23,7 @@ Platter, bir albüm klasörünü ses CD'sine yazmak için yapılmış küçük v
 
 1. Müziği pencereye bırak: albüm klasörünün tamamını ya da herhangi bir yerden tek tek dosyaları. Her bırakma listeye eklenir.
 2. Listeyi düzenle: bir satırı sürükle, diğerleri kayarak ona yer açar (ya da Alt+Yukarı/Aşağı), × ya da Delete ile çıkar, şarkı adına ya da sanatçıya çift tıklayarak (ya da F2) değiştir, Tab ile sonraki alana geç, **A-Z sırala** ile dosya adına göre diz.
-3. Üstteki disk adını ve disk sanatçısını kontrol et; etiketlerden ya da klasör adından dolar ve diske CD-Text olarak yazılır. Her şarkının kendi sanatçısı da var; böylece bir mix'te her şarkıya ayrı sanatçı yazılabilir. `Sanatçı - Şarkı.wav` gibi dosya adları sanatçı ve şarkı olarak ayrılır.
+3. Üstteki disk adını kontrol et; etiketlerden ya da klasör adından dolar ve diske CD-Text olarak yazılır. Her şarkının kendi sanatçısı var, böylece bir mix'te her şarkıya ayrı sanatçı yazılabilir; diskin genel sanatçısı otomatik belirlenir (ortak sanatçı ya da "Various Artists"). `Sanatçı - Şarkı.wav` gibi dosya adları sanatçı ve şarkı olarak ayrılır.
 4. Boş bir CD-R tak. Listenin altındaki çubuk, listenin diskin ne kadarını dolduracağını gösterir; sığmazsa kırmızı olur.
 5. **Yaz**'a bas ve onayla. Platter parçaları hazırlar, diski yazar, kontrol için geri okur ve tepsiyi açar.
 
@@ -77,7 +83,7 @@ powershell -File tools\build.ps1
 powershell -File tests\run-tests.ps1
 ```
 
-- `get-tools.ps1`, `flac` ve `cdrecord`'u `tools\bin` klasörüne indirir.
+- `get-tools.ps1`, geliştirme için `flac` ve `cdrecord`'u `tools\bin` klasörüne indirir (uygulama da kendisi indirebilir).
 - `build.ps1`, `dist\Platter.exe` dosyasını üretir (yaklaşık 75 KB). `dist` içinden çalıştır; araçları `tools\bin` içinde bulur.
 - `run-tests.ps1`, programı derler ve yapay sesle testleri çalıştırır; sürücüne dokunmaz.
 

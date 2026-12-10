@@ -1,0 +1,40 @@
+name: release
+
+# Push a tag like v0.1.0 and this builds Platter.exe, runs the tests, and publishes a GitHub release
+# with the notes from docs/release-notes/<tag>.md.
+on:
+  push:
+    tags: ['v*']
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Fetch helper tools (for the tests only; they are not shipped)
+        shell: powershell
+        run: powershell -NoProfile -ExecutionPolicy Bypass -File tools\get-tools.ps1
+      - name: Build and test
+        shell: powershell
+        run: |
+          $ErrorActionPreference = 'Continue'
+          cmd /c "powershell -NoProfile -ExecutionPolicy Bypass -File tests\run-tests.ps1 > test-output.txt 2>&1"
+          $code = $LASTEXITCODE
+          Get-Content test-output.txt
+          if ($code -ne 0) { exit 1 }
+      - name: Checksum
+        shell: powershell
+        run: |
+          $hash = (Get-FileHash dist\Platter.exe -Algorithm SHA256).Hash.ToLowerInvariant()
+          "$hash  Platter.exe" | Out-File -Encoding ascii dist\Platter.exe.sha256
+      - name: Publish the release
+        uses: softprops/action-gh-release@v2
+        with:
+          name: Platter ${{ github.ref_name }}
+          body_path: docs/release-notes/${{ github.ref_name }}.md
+          files: |
+            dist/Platter.exe
+            dist/Platter.exe.sha256
