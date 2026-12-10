@@ -58,7 +58,8 @@ src/Windows/
   MainForm.cs     the window; disc checks run on a worker thread
   DropPanel.cs    the drop target shown while the list is empty
   TrackList.cs    the editable track list, drawn by hand: animated drag to reorder, a gap opens for dropped files, title and artist editing (Tab moves on), x or Delete to remove, Alt+Up/Down
-  CapacityBar.cs  thin bar with an optional two-colour sentence: disc fullness under the list, and the burn progress bar
+  CapacityBar.cs  the sentence and thin bar under the list: how full the disc will be
+  Widgets.cs      hand-drawn controls that share one look: Segmented (option choices), Toggle (on/off), Picker (drive), IconButton (gear, close), StatusCard (the single status area with dot, title, detail, progress and the Download action)
   InfoIcon.cs     the small circled i next to each option; MainForm.Explain puts the description on it as a tooltip
   Theme.cs        light and dark colour sets, Windows dark-mode detection, dark title bar
   DriveList.cs    optical drives via WMI (letter + model)
@@ -82,7 +83,7 @@ assets/           logo (SVG source, PNG, ICO)
 ## Conventions
 
 - **Every user-visible string goes through `L.S("English", "Türkçe")`.** Add both languages in the same change. Keep sentences short, sentence case, no exclamation marks, no trailing period on labels.
-- Colours come from `Theme` (`T` in MainForm), never hard-coded, so both light and dark mode keep working. New option: add it to `Settings`, give it an `InfoIcon` explanation in `ApplyTexts`.
+- Colours come from `Theme` (`T` in MainForm), never hard-coded, so both light and dark mode keep working. New option: add it to `Settings`, give it an `InfoIcon` explanation in `ApplyTexts`. Use the controls in `Widgets.cs` instead of WinForms ComboBox/CheckBox so everything looks the same in both themes. Messages go through `discLabel`/`status`/`note` (hidden labels) and show up in the status card via `RefreshCard`.
 - **When behaviour users can see changes, update `README.md` and `README.tr.md` together, plus `CHANGELOG.md`.** Keep the two READMEs in sync.
 - Parsing of external program output belongs in `Core` as a pure function with a test (see `CdrecordOutput` and its tests), not inline in the UI.
 - Long work (anything that runs a tool) must not block the UI thread; marshal results back with `BeginInvoke`.

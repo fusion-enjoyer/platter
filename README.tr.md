@@ -31,7 +31,7 @@ Onay vermeden hiçbir şey yazılmaz; onay penceresi neyin nereye yazılacağın
 
 ## Seçenekler
 
-Sürücü listesinin üstündeki **Seçenekler**'e tıkla; sağda bir sütun olarak açılır. Bir ayarın ne yaptığını görmek için üstüne ya da yanındaki ⓘ simgesine gel. Seçimlerin `%APPDATA%\Platter\settings.ini` dosyasında hatırlanır.
+**Yaz**'ın yanındaki dişli düğmeye tıkla; seçenekler sağda bir sütun olarak açılır. Bir ayarın ne yaptığını görmek için üstüne ya da yanındaki ⓘ simgesine gel. Seçimlerin `%APPDATA%\Platter\settings.ini` dosyasında hatırlanır.
 
 | Seçenek | Değerler | Varsayılan | Ne yapar |
 |---|---|---|---|
@@ -42,7 +42,7 @@ Sürücü listesinin üstündeki **Seçenekler**'e tıkla; sağda bir sütun ola
 | Yazınca doğrula | Açık, Kapalı | Açık | Diskin tamamını geri okuyup dosyalarınla karşılaştırır (birkaç dakika). |
 | Önce deneme yazması | Açık, Kapalı | Kapalı | Gerçek yazmadan önce lazer kapalı bir prova yapar; prova başarısız olursa disk boş kalır. |
 | Bitince CD'yi çıkar | Açık, Kapalı | Açık | Sonunda tepsiyi açar. |
-| Koyu görünüm | Açık, Kapalı | Windows'un ayarına göre | Koyu renkler. |
+| Görünüm | Açık, Koyu | Windows'un ayarına göre | Açık ya da koyu renkler. |
 
 `Platter.exe "albüm\klasörü" --dry-run` her şeyi lazer kapalı prova eder ve hiçbir şey yazmaz.
 

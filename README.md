@@ -31,7 +31,7 @@ Nothing is written before you confirm, and the confirmation says exactly what wi
 
 ## Options
 
-Click **Options** above the drive list; they open in a column on the right. Hover a setting or its ⓘ icon to see what it does. Your choices are remembered in `%APPDATA%\Platter\settings.ini`.
+Click the gear button next to **Burn**; the options open in a column on the right. Hover a setting or its ⓘ icon to see what it does. Your choices are remembered in `%APPDATA%\Platter\settings.ini`.
 
 | Option | Values | Default | What it does |
 |---|---|---|---|
@@ -42,7 +42,7 @@ Click **Options** above the drive list; they open in a column on the right. Hove
 | Verify after burning | On, Off | On | Reads the whole disc back and compares it with your files (a few minutes). |
 | Test run first | On, Off | Off | Rehearses the burn with the laser off before the real one; a failed rehearsal leaves the disc blank. |
 | Eject when done | On, Off | On | Opens the tray at the end. |
-| Dark appearance | On, Off | As Windows is set | Dark colours. |
+| Appearance | Light, Dark | As Windows is set | Light or dark colours. |
 
 `Platter.exe "path\to\album" --dry-run` rehearses everything with the laser off and writes nothing.
 
