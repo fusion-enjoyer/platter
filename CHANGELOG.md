@@ -28,5 +28,8 @@ All notable changes are listed here. The format follows [Keep a Changelog](https
 - Space-left bar and time under the list; it turns red when the list doesn't fit.
 - A CD's 99-track limit is checked.
 
+- More formats: MP3, M4A/AAC, ALAC, WMA and OGG/Opus through Windows Media Foundation; AIFF; WAV and FLAC at any common rate, bit depth and channel count. Everything is converted to 44.1 kHz/16-bit stereo (windowed-sinc resampling, TPDF dither; CD-quality files pass bit for bit). Tags of MP3/M4A/WMA come from Windows.
+- `tools/build.ps1` and `tests/run-tests.ps1` take `-OutDir` to build elsewhere while Platter is running.
+
 ### Not yet
-- MP3/M4A input, Linux.
+- Linux.

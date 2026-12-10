@@ -4,7 +4,7 @@
 
 **English** · [Türkçe](README.tr.md)
 
-Platter is a small, single-purpose tool for burning an album folder to an audio CD. Drop a folder of FLAC or WAV files on the window, pick your drive, press **Burn**. The result is a standard audio CD that plays in any CD player, with track titles stored as CD-Text where the player supports it.
+Platter is a small, single-purpose tool for burning an album folder to an audio CD. Drop a folder of music (FLAC, WAV, AIFF, MP3, M4A/AAC, ALAC, WMA, OGG/Opus) on the window, pick your drive, press **Burn**. The result is a standard audio CD that plays in any CD player, with track titles stored as CD-Text where the player supports it.
 
 > **Status:** the Windows version works and has burned real discs that read back bit-identical to their source files. There is no packaged release yet; build it from source (below). Linux is planned.
 
@@ -39,13 +39,23 @@ Click **Options** above the drive list. Your choices are remembered in `%APPDATA
 
 `Platter.exe "path\to\album" --dry-run` rehearses everything with the laser off and writes nothing.
 
+## Formats
+
+| Format | Read by | Notes |
+|---|---|---|
+| FLAC, WAV, AIFF | Platter itself (FLAC with the official `flac` tool) | Any common sample rate, 8 to 32-bit, mono to 7.1 |
+| MP3, M4A/AAC, ALAC, WMA | Windows (Media Foundation) | Built into Windows 10 and 11. Windows "N" editions need Microsoft's Media Feature Pack |
+| OGG Vorbis, Opus | Windows, if "Web Media Extensions" from the Microsoft Store is installed | Otherwise Platter says it can't read the file |
+
+Everything is converted to CD audio (44.1 kHz, 16-bit, stereo) before burning. A CD made from MP3 or M4A sounds like the MP3 or M4A, not better.
+
 ## How it works
 
-1. Platter finds the FLAC and WAV files in the folder and sorts them by name (2 before 10).
-2. It reads title and artist from the FLAC tags, falling back to the file name.
-3. It checks that every file is 44.1 kHz / 16-bit stereo and that the album fits on the disc.
+1. Platter finds the music files in the folder and sorts them by name (2 before 10).
+2. It reads title and artist from the tags, falling back to the file name.
+3. It checks that every file can be read and that the album fits on the disc.
 4. It asks the drive whether the inserted disc is a blank CD-R and how much space it has.
-5. After one confirmation it decodes the files to plain WAV, writes a cue sheet with CD-Text, and burns the disc in disc-at-once mode, which finalizes it so it plays everywhere.
+5. After one confirmation it decodes the files and converts them to CD audio (44.1 kHz, 16-bit, stereo: resampled with a windowed-sinc filter, dithered when reduced to 16 bits; CD-quality files are copied bit for bit), writes a cue sheet with CD-Text, and burns the disc in disc-at-once mode, which finalizes it so it plays everywhere.
 6. With verification on, it reads every audio sector back, works out the drive's read offset, and compares the disc with the files byte by byte.
 
 Burning is done by [cdrtools](https://cdrtools.sourceforge.net/)' `cdrecord`, and FLAC decoding by the [Xiph FLAC](https://xiph.org/flac/) tools. Neither is bundled in this repository; `tools/get-tools.ps1` fetches them from their official sources and checks their SHA-256 checksums.
@@ -54,7 +64,7 @@ An audio CD holds minutes, not megabytes: the player needs uncompressed audio at
 
 ## Not yet
 
-Planned: MP3 and M4A input, then Linux. See the roadmap in [AGENTS.md](AGENTS.md).
+Planned: Linux. See the roadmap in [AGENTS.md](AGENTS.md).
 
 ## Build and test (Windows)
 

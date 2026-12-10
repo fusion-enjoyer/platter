@@ -15,8 +15,8 @@ A tiny desktop tool that burns a folder of FLAC/WAV files to a standard audio CD
 | 3 | Burning: decode, cue sheet with CD-Text, confirmation, progress, eject | done: first real burn (17 tracks, 78 min, CD-Text) read back identical to the source |
 | 4 | Options (speed, CD-Text on/off, verify, test run, gap, eject, language), settings file, read-back verification, screenshots | done; 2 s gaps (PREGAP) not yet burned on a real disc |
 | 5 | Track list (requested by the maintainer): drop single files or folders and every drop adds to the list, drag to reorder, remove, rename tracks, editable disc name and artist, "Artist - Title" file names split, space-left bar | done; dragging, renaming and the file dialog not yet tried by hand |
-| 6 | More input formats: MP3, M4A/AAC first (most people have these), then others as far as practical. On Windows, Media Foundation decodes MP3 and AAC without extra downloads; Linux will need a decoder such as ffmpeg (requested by the maintainer) | next |
-| 7 | Linux front end over the same Core | later |
+| 6 | More input formats (requested by the maintainer): AIFF and float/24-bit/any-rate WAV and FLAC in Core; MP3, M4A/AAC, ALAC, WMA, OGG/Opus through Windows Media Foundation; conversion to 44.1 kHz/16-bit/stereo with resampling and dither | done; tested with synthetic audio and real M4A files |
+| 7 | Linux front end over the same Core (plug a decoder such as ffmpeg into `Codecs`) | next |
 
 ## Hard constraints
 
@@ -32,6 +32,7 @@ A tiny desktop tool that burns a folder of FLAC/WAV files to a standard audio CD
 powershell -File tools\get-tools.ps1     # once: fetch flac + cdrecord into tools\bin
 powershell -File tools\build.ps1         # build dist\Platter.exe
 powershell -File tests\run-tests.ps1     # build + run all tests, exit code 0 = pass
+powershell -File tests\run-tests.ps1 -OutDir <folder>   # same, when dist\Platter.exe is open and locked
 powershell -File tools\make-logo.ps1     # regenerate assets\logo.png and platter.ico
 ```
 
@@ -47,6 +48,9 @@ src/Core/
   CdText.cs       makes titles safe for CD-Text (ASCII only, 80 chars)
   CueSheet.cs     builds the cue sheet (gapless, optional CD-Text)
   WavFile.cs      rewrites audio as a plain 44-byte-header WAV
+  PcmFile.cs      reads samples of uncompressed WAV/AIFF (8-32 bit, float, big-endian) into an IPcmSink
+  CdConverter.cs  IPcmSink that writes CD audio: windowed-sinc resampler (Kaiser), mono/surround folding, TPDF dither; 16-bit 44.1 kHz passes bit for bit
+  Codecs.cs       hooks the platform fills for formats Core can't read (Probe, Decode, Extensions)
   Verifier.cs     compares a disc with the burned WAVs through a SectorReader delegate; finds the read offset (nearest match to 0)
   Disc.cs         DiscStatus, and parsers for cdrecord -minfo / -scanbus output
 src/Windows/
@@ -60,6 +64,7 @@ src/Windows/
   Burner.cs       prepare, optional laser-off test pass, burn, verify, eject; BuildArguments is the single place that defines the command line
   RawCd.cs        read-only drive access: TOC, raw audio sectors, eject (DeviceIoControl)
   Settings.cs     options saved in %APPDATA%\Platter\settings.ini
+  MfAudio.cs      Media Foundation source reader (decode to float) and Windows property store (tags); registered into Codecs at startup
   Strings.cs      L.S(english, turkish) language switch; L.Percent for "41%" vs "%41"
 tools/            build, get-tools, make-logo scripts
 tests/            run-tests.ps1
@@ -99,7 +104,9 @@ These save hours; trust them unless you re-verify.
   One `FILE` per track with `INDEX 01 00:00:00` gives gapless playback. Titles must pass through `CdText.Clean` (no double quotes, ASCII only).
 - `cdrecord -dummy` simulates the whole burn with the laser off; use it to validate a cue sheet before spending a disc. It takes about as long as a real burn.
 - `flac.exe` needs `libFLAC.dll` in the same folder (`get-tools.ps1` copies it). A machine that happens to have FLAC on its PATH hides this; CI, which is clean, does not. Test tool changes with winget/PATH entries removed.
-- FLAC to WAV: `flac -d -s -f -o 01.wav input.flac`. Reject anything that is not 44.1 kHz, 16-bit, 2 channels before decoding.
+- FLAC to WAV: `flac -d -s -f -o 01.wav input.flac`. Only CD-format FLAC goes straight to the burn folder this way; anything else is decoded first and then run through `CdConverter`.
+- Media Foundation: `MFCreateSourceReaderFromURL`, ask for `MFAudioFormat_Float` without setting rate or channels so the decoder keeps the file's own format; `CdConverter` resamples. Duration comes from `MF_PD_DURATION` (100 ns units). It may be missing on Windows N editions and server images; `MfAudio.Start()` reports that and the tests skip the M4A part.
+- Tags for MP3/M4A/WMA come from the Windows property system (`System.Title`, `System.Music.Artist`, `System.Music.AlbumTitle`, `System.Music.AlbumArtist`); several artists arrive as a string vector.
 - Read-back verification works by raw-reading audio sectors (`IOCTL_CDROM_RAW_READ`, `0x2403E`, track mode 2) and comparing with the decoded audio; on the reference drive the read offset was 0. `cdda2wav` misreports the track count on these discs and `readcd -c2scan` hung, so do not rely on them.
 - SourceForge answers PowerShell's `Invoke-WebRequest` with an HTML page; use `curl.exe` and verify the checksum (see `tools/get-tools.ps1`).
 - Hold the drive open for as short a time as possible: every `cdrecord` call spins it up. Check the disc on window activation and on drive change, not on a timer.

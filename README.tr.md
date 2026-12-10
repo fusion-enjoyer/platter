@@ -4,7 +4,7 @@
 
 [English](README.md) · **Türkçe**
 
-Platter, bir albüm klasörünü ses CD'sine yazmak için yapılmış küçük ve tek işe yarayan bir araçtır. FLAC ya da WAV dosyalarının olduğu klasörü pencereye bırak, CD sürücünü seç, **Yaz**'a bas. Ortaya her CD çalarda çalan standart bir ses CD'si çıkar; çalar destekliyorsa şarkı isimleri de CD-Text olarak diskte bulunur.
+Platter, bir albüm klasörünü ses CD'sine yazmak için yapılmış küçük ve tek işe yarayan bir araçtır. Müzik klasörünü (FLAC, WAV, AIFF, MP3, M4A/AAC, ALAC, WMA, OGG/Opus) pencereye bırak, CD sürücünü seç, **Yaz**'a bas. Ortaya her CD çalarda çalan standart bir ses CD'si çıkar; çalar destekliyorsa şarkı isimleri de CD-Text olarak diskte bulunur.
 
 > **Durum:** Windows sürümü çalışıyor; gerçek disklere yazdı ve bu diskler geri okunduğunda kaynak dosyalarla bit bit aynı çıktı. Henüz hazır paketlenmiş bir sürüm yok; aşağıdaki gibi kaynaktan derlenir. Linux planlanıyor.
 
@@ -39,13 +39,23 @@ Sürücü listesinin üstündeki **Seçenekler**'e tıkla. Seçimlerin `%APPDATA
 
 `Platter.exe "albüm\klasörü" --dry-run` her şeyi lazer kapalı prova eder ve hiçbir şey yazmaz.
 
+## Formatlar
+
+| Format | Okuyan | Notlar |
+|---|---|---|
+| FLAC, WAV, AIFF | Platter'ın kendisi (FLAC için resmî `flac` aracı) | Her yaygın örnekleme hızı, 8-32 bit, monodan 7.1'e |
+| MP3, M4A/AAC, ALAC, WMA | Windows (Media Foundation) | Windows 10 ve 11'de yerleşik. Windows "N" sürümlerinde Microsoft'un Media Feature Pack'i gerekir |
+| OGG Vorbis, Opus | Microsoft Store'daki "Web Media Extensions" kuruluysa Windows | Kurulu değilse Platter dosyayı okuyamadığını söyler |
+
+Her şey yazmadan önce CD sesine (44.1 kHz, 16 bit, stereo) çevrilir. MP3 ya da M4A'dan yapılan CD, MP3 ya da M4A gibi çalar, daha iyi değil.
+
 ## Nasıl çalışır
 
-1. Platter klasördeki FLAC ve WAV dosyalarını bulur ve isme göre sıralar (2, 10'dan önce gelir).
-2. Şarkı ve sanatçı adını FLAC etiketlerinden okur, yoksa dosya adını kullanır.
-3. Her dosyanın 44.1 kHz / 16 bit stereo olduğunu ve albümün diske sığdığını kontrol eder.
+1. Platter klasördeki müzik dosyalarını bulur ve isme göre sıralar (2, 10'dan önce gelir).
+2. Şarkı ve sanatçı adını etiketlerden okur, yoksa dosya adını kullanır.
+3. Her dosyanın okunabildiğini ve albümün diske sığdığını kontrol eder.
 4. Sürücüye takılı diskin boş bir CD-R olup olmadığını ve ne kadar yer olduğunu sorar.
-5. Tek bir onaydan sonra dosyaları sade WAV'a çevirir, CD-Text içeren bir cue dosyası yazar ve diski disc-at-once kipinde yazar; bu kip diski kapatır, böylece her yerde çalar.
+5. Tek bir onaydan sonra dosyaları çözer ve CD sesine çevirir (44.1 kHz, 16 bit, stereo: örnekleme hızı pencereli sinc filtresiyle değiştirilir, 16 bite inerken dither eklenir; zaten CD kalitesindeki dosyalar bit bit aynen kopyalanır), CD-Text içeren bir cue dosyası yazar ve diski disc-at-once kipinde yazar; bu kip diski kapatır, böylece her yerde çalar.
 6. Doğrulama açıksa her ses sektörünü geri okur, sürücünün okuma kaymasını bulur ve diski dosyalarla bayt bayt karşılaştırır.
 
 Yazma işini [cdrtools](https://cdrtools.sourceforge.net/)'un `cdrecord` aracı, FLAC çözmeyi [Xiph FLAC](https://xiph.org/flac/) araçları yapar. İkisi de bu depoda bulunmaz; `tools/get-tools.ps1` onları resmî kaynaklarından indirir ve SHA-256 özetlerini kontrol eder.
@@ -54,7 +64,7 @@ Ses CD'si megabayt değil dakika tutar: çalar sabit hızda sıkıştırılmamı
 
 ## Henüz yok
 
-Planlanan: MP3 ve M4A desteği, sonra Linux. Yol haritası [AGENTS.md](AGENTS.md) içinde.
+Planlanan: Linux. Yol haritası [AGENTS.md](AGENTS.md) içinde.
 
 ## Derleme ve test (Windows)
 
