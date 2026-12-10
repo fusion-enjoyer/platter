@@ -13,7 +13,7 @@ A tiny desktop tool that burns a folder of FLAC/WAV files to a standard audio CD
 | 1 | Window, folder drop, track checks, drive list | done |
 | 2 | Tags (title/artist), CD-Text cleaning, blank-disc check | done |
 | 3 | Burning: decode, cue sheet with CD-Text, confirmation, progress, eject | done: first real burn (17 tracks, 78 min, CD-Text) read back identical to the source |
-| 4 | Options (speed, CD-Text on/off, verify, test run, gap, eject, language), polish, screenshots | planned |
+| 4 | Options (speed, CD-Text on/off, verify, test run, gap, eject, language), settings file, read-back verification, screenshots | done; 2 s gaps (PREGAP) not yet burned on a real disc |
 | 5 | Linux front end over the same Core | later |
 | - | Track order inside Platter: see the list, drag to reorder, leave tracks out (requested by the maintainer) | wanted |
 | - | Editable disc name: the album title (and album artist) written as CD-Text, prefilled from tags or the folder name (requested by the maintainer) | wanted |
@@ -50,6 +50,7 @@ src/Core/
   CdText.cs       makes titles safe for CD-Text (ASCII only, 80 chars)
   CueSheet.cs     builds the cue sheet (gapless, optional CD-Text)
   WavFile.cs      rewrites audio as a plain 44-byte-header WAV
+  Verifier.cs     compares a disc with the burned WAVs through a SectorReader delegate; finds the read offset (nearest match to 0)
   Disc.cs         DiscStatus, and parsers for cdrecord -minfo / -scanbus output
 src/Windows/
   Program.cs      entry point (DPI aware)
@@ -57,8 +58,10 @@ src/Windows/
   DropPanel.cs    the drop target control
   DriveList.cs    optical drives via WMI (letter + model)
   Tools.cs        finds/runs helper tools (also via PLATTER_TOOLS env var), DiscCheck (scanbus + minfo)
-  Burner.cs       prepares WAVs + cue and runs cdrecord with progress; BuildArguments is the single place that defines the command line
-  Strings.cs      L.S(english, turkish) language switch
+  Burner.cs       prepare, optional laser-off test pass, burn, verify, eject; BuildArguments is the single place that defines the command line
+  RawCd.cs        read-only drive access: TOC, raw audio sectors, eject (DeviceIoControl)
+  Settings.cs     options saved in %APPDATA%\Platter\settings.ini
+  Strings.cs      L.S(english, turkish) language switch; L.Percent for "41%" vs "%41"
 tools/            build, get-tools, make-logo scripts
 tests/            run-tests.ps1
 assets/           logo (SVG source, PNG, ICO)

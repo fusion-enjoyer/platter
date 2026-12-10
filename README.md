@@ -4,39 +4,55 @@
 
 **English** · [Türkçe](README.tr.md)
 
-Platter is a small, single-purpose tool for burning an album folder to an audio CD. Drop a folder of FLAC or WAV files on the window, pick your drive, press **Burn**. The result is a standard audio CD that plays in any player, with track titles stored as CD-Text where the player supports it.
+Platter is a small, single-purpose tool for burning an album folder to an audio CD. Drop a folder of FLAC or WAV files on the window, pick your drive, press **Burn**. The result is a standard audio CD that plays in any CD player, with track titles stored as CD-Text where the player supports it.
 
-> **Status:** early development. The first Windows version is being built; Linux is planned afterwards. Nothing here is a release yet.
+> **Status:** the Windows version works and has burned real discs that read back bit-identical to their source files. There is no packaged release yet; build it from source (below). Linux is planned.
 
-## Goals
+<p align="center">
+  <img src="docs/screenshots/en-ready.png" alt="Platter with an album loaded and a blank CD-R in the drive" width="320">
+  <img src="docs/screenshots/en-options.png" alt="Platter with the options panel open" width="320">
+</p>
 
-- One window, one button. No project files, no wizards.
-- Small and portable: no installer, no background services.
-- Plays everywhere: standard Red Book audio CD, finalized.
-- Honest checks before burning: format, total length, blank disc.
-- Optional read-back verification after burning.
+## Using it
 
-## Planned options
+1. Drop a folder with your album on the window, or click the box to choose one.
+2. Insert a blank CD-R. Platter shows whether the disc is blank and how many minutes it holds.
+3. Press **Burn** and confirm. Platter prepares the tracks, burns the disc, reads it back to check it, and opens the tray.
 
-| Option | Values | Default |
-|---|---|---|
-| Write speed | Auto / 4x / 8x / 10x / 16x | 10x |
-| Track titles (CD-Text) | On / Off | On |
-| Verify after burning | On / Off | On |
-| Test run first (laser off) | On / Off | Off |
-| Gap between tracks | None / 2 s | None |
-| Eject when done | On / Off | On |
-| Language | English / Türkçe | System language |
+Nothing is written before you confirm, and the confirmation says exactly what will be burned where.
 
-## How it will work
+## Options
 
-1. Platter finds the audio files in the folder and sorts them by name.
-2. It reads title and artist from the tags, falling back to file names.
-3. It checks that every file is 44.1 kHz / 16-bit stereo and that the total fits on the disc.
-4. It checks that the inserted disc is a blank CD-R.
-5. After one confirmation it decodes the files, burns the disc in disc-at-once mode and finalizes it.
+Click **Options** above the drive list. Your choices are remembered in `%APPDATA%\Platter\settings.ini`.
 
-Burning is done by [cdrtools](https://cdrtools.sourceforge.net/)' `cdrecord`, and FLAC decoding by the [Xiph FLAC](https://xiph.org/flac/) tools. Neither is bundled in this repository; a script in `tools/` will fetch them from their official sources.
+| Option | Values | Default | What it does |
+|---|---|---|---|
+| Write speed | Automatic, 4x, 8x, 10x, 16x, 24x | 10x | Slower burns are kinder to older players. |
+| Gap between tracks | None, 2 seconds | None | None keeps live albums and mixes seamless. |
+| Language | Windows language, English, Türkçe | Windows language | Interface language. |
+| Track titles (CD-Text) | On, Off | On | Writes album and track names for players that show them. |
+| Verify after burning | On, Off | On | Reads the whole disc back and compares it with your files (a few minutes). |
+| Test run first | On, Off | Off | Rehearses the burn with the laser off before the real one; a failed rehearsal leaves the disc blank. |
+| Eject when done | On, Off | On | Opens the tray at the end. |
+
+`Platter.exe "path\to\album" --dry-run` rehearses everything with the laser off and writes nothing.
+
+## How it works
+
+1. Platter finds the FLAC and WAV files in the folder and sorts them by name (2 before 10).
+2. It reads title and artist from the FLAC tags, falling back to the file name.
+3. It checks that every file is 44.1 kHz / 16-bit stereo and that the album fits on the disc.
+4. It asks the drive whether the inserted disc is a blank CD-R and how much space it has.
+5. After one confirmation it decodes the files to plain WAV, writes a cue sheet with CD-Text, and burns the disc in disc-at-once mode, which finalizes it so it plays everywhere.
+6. With verification on, it reads every audio sector back, works out the drive's read offset, and compares the disc with the files byte by byte.
+
+Burning is done by [cdrtools](https://cdrtools.sourceforge.net/)' `cdrecord`, and FLAC decoding by the [Xiph FLAC](https://xiph.org/flac/) tools. Neither is bundled in this repository; `tools/get-tools.ps1` fetches them from their official sources and checks their SHA-256 checksums.
+
+An audio CD holds minutes, not megabytes: the player needs uncompressed audio at a fixed rate (about 176 KB per second), so an 80-minute CD-R holds 80 minutes however small your files are.
+
+## Not yet
+
+Planned, roughly in this order: choosing the disc name, dropping single files and reordering tracks inside Platter, showing the space left as a bar, MP3 and M4A input, Linux. See the roadmap in [AGENTS.md](AGENTS.md).
 
 ## Build and test (Windows)
 
@@ -48,22 +64,19 @@ powershell -File tools\build.ps1
 powershell -File tests\run-tests.ps1
 ```
 
-- `get-tools.ps1` downloads `flac` and `cdrecord` from their official sources into `tools\bin` and checks their SHA-256 checksums.
-- `build.ps1` produces `dist\Platter.exe` (about 50 KB).
+- `get-tools.ps1` downloads `flac` and `cdrecord` into `tools\bin`.
+- `build.ps1` produces `dist\Platter.exe` (about 75 KB). Run it from `dist`; it finds the tools in `tools\bin`.
 - `run-tests.ps1` builds and runs the tests with synthetic audio; it never touches your drive.
-
-Platter can load a folder, read titles and artists, check the tracks, list your CD drives, tell whether the disc in the drive is blank, and burn the album with track titles. The options panel is not built yet.
-
-To rehearse without writing anything, run `dist\Platter.exe "path\to\album" --dry-run`: it goes through every step with the laser off and leaves the disc blank.
 
 ## Layout
 
 ```
-src/Core/       logic without a user interface
-src/Windows/    Windows user interface
+src/Core/       logic without a user interface (shared with the future Linux version)
+src/Windows/    Windows user interface, drive access, burning
 assets/         logo
-docs/           documentation and screenshots
-tools/          helper scripts
+docs/           screenshots
+tools/          build and helper scripts
+tests/          test script
 ```
 
 ## About this project

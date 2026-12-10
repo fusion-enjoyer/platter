@@ -18,5 +18,9 @@ All notable changes are listed here. The format follows [Keep a Changelog](https
 - `--dry-run` command-line switch: runs every step with the laser off.
 - Closing the window while burning asks for confirmation; the drive is not touched by other checks during a burn.
 
+- Options panel: write speed, gap between tracks, language, CD-Text on/off, verify after burning, test run first, eject when done. Choices are saved in `%APPDATA%\Platter\settings.ini`.
+- Verification: reads the burned disc back sector by sector, finds the drive's read offset, and compares it with the source files.
+- Optional 2-second gaps between tracks (cue sheet `PREGAP`).
+
 ### Not yet
-- The options panel (speed, CD-Text on/off, verify, test run, gaps, eject, language).
+- Choosing the disc name, dropping single files, reordering tracks, a space-left bar, MP3/M4A input, Linux.
