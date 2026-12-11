@@ -48,8 +48,13 @@ namespace Platter.Windows
             Add(L.S("Drag a handle", "Tutamağı sürükle"), L.S("Set where the track starts or ends", "Şarkının başladığı ya da bittiği yeri seçer"));
             Add("Enter", L.S("In a time box: use the typed time", "Süre kutusunda: yazılan süreyi uygular"));
 
+            Heading(L.S("Burn history", "Yazdırma geçmişi"));
+            Add(L.S("Double-click / Enter", "Çift tık / Enter"), L.S("Load that disc's list again", "O diskin listesini geri yükler"));
+            Add("Delete", L.S("Remove the disc from the history", "Diski geçmişten siler"));
+
             Heading(L.S("Anywhere", "Her yerde"));
             Add("Ctrl + O", L.S("Add music files", "Müzik dosyası ekler"));
+            Add("Ctrl + H", L.S("Show the burn history", "Yazdırma geçmişini gösterir"));
             Add("F1", L.S("Show this list", "Bu listeyi gösterir"));
             Add("Esc", L.S("Close this list", "Bu listeyi kapatır"));
 
