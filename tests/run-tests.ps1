@@ -476,6 +476,25 @@ public static class TestAudio {
     Check 'scanbus: model' $entries[0].Model 'SDRW-08V1M-U'
     Check 'scanbus: match by name' ([Platter.Core.CdrecordOutput]::Match($entries, 'HL-DT-ST DVDRAM GH24NSD1 ATA Device')).Address '0,2,0'
     Check 'scanbus: no match' ([Platter.Core.CdrecordOutput]::Match($entries, 'Unknown drive')) $null
+
+    # --- cdrecord carried inside Platter.exe (only when the build embedded it; CI always does)
+    if (Test-Path (Join-Path $root 'tools\cdrecord\cdrecord.exe')) {
+        Check 'bundled: embedded' ([Platter.Windows.BundledTools]::Present) $true
+        $unpack = Join-Path $tmp 'unpack'
+        $folder = [Platter.Windows.BundledTools]::UnpackTo($unpack)
+        Check 'bundled: unpacked' ($folder -ne $null) $true
+        foreach ($n in [Platter.Windows.BundledTools]::Files) {
+            Check "bundled: $n identical" ((Get-FileHash (Join-Path $folder $n)).Hash) ((Get-FileHash (Join-Path $root "tools\cdrecord\$n")).Hash)
+        }
+        Set-Content (Join-Path $folder 'cygwin1.dll') 'damaged'
+        Check 'bundled: unpacking again gives the same folder' ([Platter.Windows.BundledTools]::UnpackTo($unpack)) $folder
+        Check 'bundled: a damaged file is replaced' ((Get-FileHash (Join-Path $folder 'cygwin1.dll')).Hash) ((Get-FileHash (Join-Path $root 'tools\cdrecord\cygwin1.dll')).Hash)
+        $version = [Platter.Windows.Tools]::Run((Join-Path $folder 'cdrecord.exe'), '-version', 30000)
+        Write-Host "bundled cdrecord: $version"
+        Check 'bundled: cdrecord runs' ($version -match '^Cdrecord') $true
+        Check 'bundled: build info names the source' ([Platter.Windows.BundledTools]::Info() -match 'schily-.*\.tar\.bz2') $true
+    }
+    else { Write-Host 'Skipped the bundled cdrecord tests: tools\cdrecord is empty.' }
 }
 finally {
     Remove-Item $tmp -Recurse -Force -ErrorAction SilentlyContinue
