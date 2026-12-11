@@ -6,7 +6,7 @@
 
 Platter is a small, single-purpose tool for burning an album folder to an audio CD. Drop a folder of music (FLAC, WAV, AIFF, MP3, M4A/AAC, ALAC, WMA, OGG/Opus) on the window, pick your drive, press **Burn**. The result is a standard audio CD that plays in any CD player, with track titles stored as CD-Text where the player supports it.
 
-> **Status:** version 0.2.1 for Windows 10 and 11, a single file with everything it needs. It has burned real discs that read back bit-identical to their source files. Linux is planned.
+> **Status:** version 0.2.2 for Windows 10 and 11, a single file with everything it needs. It has burned real discs that read back bit-identical to their source files. Linux is planned.
 
 ## Download
 
