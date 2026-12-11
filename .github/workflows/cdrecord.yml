@@ -3,7 +3,7 @@ name: cdrecord
 # Builds cdrecord.exe from source in Cygwin (tools/build-cdrecord.sh) and uploads two artifacts:
 #   cdrecord-windows   bin/ (cdrecord.exe, cygwin1.dll, BUILD-INFO.txt), embedded into Platter.exe by tools/build.ps1
 #   cdrecord-source    the exact source archives, licences and build script; attached to every release
-# The result is cached by the build script's content, so the slow Cygwin build only runs when the script changes.
+# The result is cached by the build script's and patches' content, so the slow Cygwin build only runs when the script changes.
 on:
   workflow_call:
   workflow_dispatch:
@@ -18,12 +18,12 @@ jobs:
         uses: actions/cache@v4
         with:
           path: cdrecord-out
-          key: cdrecord-${{ hashFiles('tools/build-cdrecord.sh') }}
+          key: cdrecord-${{ hashFiles('tools/build-cdrecord.sh', 'tools/cdrecord-patches/*') }}
       - name: Install Cygwin
         if: steps.cache.outputs.cache-hit != 'true'
         uses: cygwin/cygwin-install-action@v4
         with:
-          packages: gcc-core make curl bzip2 xz
+          packages: gcc-core make patch curl bzip2 xz
       - name: Build cdrecord
         if: steps.cache.outputs.cache-hit != 'true'
         shell: C:\cygwin\bin\bash.exe --login -eo pipefail -o igncr '{0}'

@@ -1,0 +1,22 @@
+Fix SCSI commands from 64-bit Windows builds (SPTI).
+
+SPTIExecSCSICommand() set the pass-through header's Length to
+sizeof (SCSI_PASS_THROUGH), but sends IOCTL_SCSI_PASS_THROUGH_DIRECT.
+libscg's own SCSI_PASS_THROUGH declares DataBufferOffset as ULONG where
+Windows has ULONG_PTR, so on x64 it is 44 bytes instead of 56 and Windows
+rejects every command except INQUIRY (which is answered from data cached at
+scan time). The drive then looks like a plain CD-ROM. The scan code in the
+same file already uses sizeof (SCSI_PASS_THROUGH_DIRECT); do the same here.
+Found and applied by the Platter project (tools/build-cdrecord.sh).
+
+--- a/libscg/scsi-wnt.c
++++ b/libscg/scsi-wnt.c
+@@ -684,7 +684,7 @@
+ 		sptiglobal.drive[idx].hDevice = GetFileHandle(sptiglobal.drive[idx].driveLetter, FALSE);
+ 
+ 	memset(&swb, 0, sizeof (swb));
+-	swb.spt.Length		= sizeof (SCSI_PASS_THROUGH);
++	swb.spt.Length		= sizeof (SCSI_PASS_THROUGH_DIRECT);
+ 	swb.spt.CdbLength	= lpsrb->SRB_CDBLen;
+ 	if (lpsrb->SRB_Flags & SRB_DIR_IN)
+ 		swb.spt.DataIn	= SCSI_IOCTL_DATA_IN;

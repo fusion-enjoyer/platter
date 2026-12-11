@@ -5,7 +5,7 @@ All notable changes are listed here. The format follows [Keep a Changelog](https
 ## [Unreleased]
 
 ### Changed
-- `cdrecord`, the program that writes the disc, is now inside `Platter.exe`: no "Download" on the first start, no internet needed, one file. It is built from Jörg Schilling's unmodified source (schilytools 2021-09-18, cdrecord 3.02a10) by the project's GitHub Actions in Cygwin, and unpacked to `%LOCALAPPDATA%\Platter` on first use.
+- `cdrecord`, the program that writes the disc, is now inside `Platter.exe`: no "Download" on the first start, no internet needed, one file. It is built from Jörg Schilling's source (schilytools 2021-09-18, cdrecord 3.02a10) by the project's GitHub Actions in Cygwin, as a 64-bit program with a one-line fix that lets it send commands to the drive on 64-bit Windows, and unpacked to `%LOCALAPPDATA%\Platter` on first use.
 - Every release has a `cdrecord-source.zip` with the exact source of cdrecord and of the Cygwin DLL, their licences (CDDL, LGPL) and the build script.
 
 ### Removed

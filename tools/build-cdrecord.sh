@@ -1,8 +1,8 @@
 #!/bin/sh
-# Builds cdrecord.exe from Joerg Schilling's source, inside Cygwin, and collects everything a release needs
+# Builds cdrecord.exe from Joerg Schilling's source (plus the fixes in tools/cdrecord-patches), inside Cygwin, and collects everything a release needs
 # to ship it: the program, the Cygwin DLL it runs on, the exact source archives of both, and their licences.
 #
-# Run from a Cygwin shell that has gcc-core, make, curl, bzip2 and xz (the CI job installs those):
+# Run from a Cygwin shell that has gcc-core, make, patch, curl, bzip2 and xz (the CI job installs those):
 #   sh tools/build-cdrecord.sh <output folder>
 # Output:
 #   <out>/bin/      cdrecord.exe, cygwin1.dll          (embedded into Platter.exe by tools/build.ps1)
@@ -32,6 +32,13 @@ TARBALL="$OUT/source/schily-$SCHILY_VERSION.tar.bz2"
 fetch "$SCHILY_URL" "$TARBALL" "$SCHILY_SHA256"
 tar -xjf "$TARBALL" -C "$WORK"
 SRC="$WORK/schily-$SCHILY_VERSION"
+
+# Our fixes, each a patch with its reason at the top. They ship in the source folder too.
+for p in "$HERE"/cdrecord-patches/*.patch; do
+    echo "== Applying $(basename "$p")"
+    patch -d "$SRC" -p1 --forward --batch < "$p"
+    cp "$p" "$OUT/source/"
+done
 
 # The tarball holds about 80 programs. TARGETS lists what the top-level make visits; keep only cdrecord and the
 # libraries it links (see LIBS in cdrecord/Makefile). __slot must stay: it tells make to read this folder.
@@ -115,7 +122,8 @@ esac
 {
     echo "cdrecord for Platter"
     echo
-    echo "cdrecord was built from unmodified schilytools $SCHILY_VERSION (Joerg Schilling) by build-cdrecord.sh,"
+    echo "cdrecord was built from schilytools $SCHILY_VERSION (Joerg Schilling) by build-cdrecord.sh, with the *.patch"
+    echo "files in this folder applied (each says what it changes and why),"
     echo "in Cygwin $CYGWIN_VERSION with $(gcc --version | head -n 1), warnings kept as warnings: $WARN."
     echo "cdrecord and the libraries it uses are under the CDDL 1.0 (schilytools-CDDL.Schily.txt);"
     echo "see schilytools-COPYING for the licence of each part."
