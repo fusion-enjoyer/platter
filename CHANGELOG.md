@@ -4,6 +4,9 @@ All notable changes are listed here. The format follows [Keep a Changelog](https
 
 ## [Unreleased]
 
+### Fixed
+- Discs burned without a pause between tracks by 0.2.1 played only the first track on some standalone CD players (computers played them fine): the bundled cdrecord told the drive about an empty pause before each track, and the drive then marked everything after track 1 as pause. cdrecord now leaves that out (`tools/cdrecord-patches/02-gapless-cue-index0.patch`).
+
 ## [0.2.1] - 2026-12-11
 
 ### Changed

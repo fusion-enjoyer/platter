@@ -1,0 +1,38 @@
+Give gapless tracks no INDEX 00 entry in the MMC cue sheet.
+
+gen_cue_mmc() always sent an INDEX 00 entry for every track. For a track
+without a pregap (gapless audio, cue file without PREGAP or INDEX 00) that
+entry has the same address as INDEX 01. On at least one drive this made the
+drive stop following the cue sheet: the TOC came out right, but from the
+start of track 2 to the end of the disc every sector's Q subchannel said
+"track 02, index 00". Computers play such a disc from the TOC; standalone
+players follow the subchannel, treat everything after track 1 as pause and
+skip it. The INDEX 00 entry is optional for tracks after the first, so leave
+it out when the pregap is empty (as cdrdao does).
+
+--- a/cdrecord/drv_mmc.c	2026-12-11 13:45:46.729627183 +0000
++++ b/cdrecord/drv_mmc.c	2026-12-11 13:45:46.731163953 +0000
+@@ -2670,10 +2670,19 @@
+ 			pgsize = trackp[i].pregapsize;
+ 			if (pgsize == 0 && needgap)
+ 				pgsize++;
+-			lba_to_msf(trackp[i].trackstart-pgsize, &m);
+-			cue = realloc(cue, ++ncue * sizeof (*cue));
+-			cp = &cue[icue++];
+-			fillcue(cp, ctl|0x01, i, 0, df, scms, &m);
++			/*
++			 * A track without a pregap gets no INDEX 00 entry.
++			 * An INDEX 00 at the same address as INDEX 01 makes
++			 * some drives stop following the cue sheet: every
++			 * later sector is then written as the pregap of that
++			 * track, and standalone players skip the whole rest.
++			 */
++			if (pgsize > 0) {
++				lba_to_msf(trackp[i].trackstart-pgsize, &m);
++				cue = realloc(cue, ++ncue * sizeof (*cue));
++				cp = &cue[icue++];
++				fillcue(cp, ctl|0x01, i, 0, df, scms, &m);
++			}
+ 
+ 			if (trackp[i].nindex == 1) {
+ 				lba_to_msf(trackp[i].trackstart, &m);
