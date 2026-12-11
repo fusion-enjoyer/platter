@@ -10,7 +10,7 @@ Platter, bir albüm klasörünü ses CD'sine yazmak için yapılmış küçük v
 
 ## İndir
 
-`Platter.exe` dosyasını [son sürüm sayfasından](https://github.com/fusion-enjoyer/platter/releases/latest) indir ve çift tıkla; kurulum yok. İlk açılışta sürücü listesinin yanındaki **İndir**'e tıkla: Platter diski yazan programı (`cdrecord`, yaklaşık 4 MB) resmî kaynağından indirir, sabit bir özetle kontrol eder ve `%LOCALAPPDATA%\Platter\tools` içinde tutar.
+`Platter.exe` dosyasını [son sürüm sayfasından](https://github.com/fusion-enjoyer/platter/releases/latest) indir ve çift tıkla; kurulum yok, başka bir şey indirmen de gerekmiyor. Diski yazan program (`cdrecord`) `Platter.exe`'nin içinde; Platter onu ilk kullanımda `%LOCALAPPDATA%\Platter` klasörüne açar.
 
 Platter dijital olarak imzalı değil, bu yüzden Windows "bilinmeyen yayıncı" uyarısı verebilir: **Ek bilgi → Yine de çalıştır**'ı seç. Her sürümde indirdiğin dosyayı karşılaştırabileceğin bir `Platter.exe.sha256` dosyası da var.
 
@@ -66,7 +66,7 @@ Her şey yazmadan önce CD sesine (44.1 kHz, 16 bit, stereo) çevrilir. MP3 ya d
 5. Tek bir onaydan sonra dosyaları çözer ve CD sesine çevirir (44.1 kHz, 16 bit, stereo: örnekleme hızı pencereli sinc filtresiyle değiştirilir, 16 bite inerken dither eklenir; zaten CD kalitesindeki dosyalar bit bit aynen kopyalanır), CD-Text içeren bir cue dosyası yazar ve diski disc-at-once kipinde yazar; bu kip diski kapatır, böylece her yerde çalar.
 6. Doğrulama açıksa her ses sektörünü geri okur, sürücünün okuma kaymasını bulur ve diski dosyalarla bayt bayt karşılaştırır.
 
-Yazma işini [cdrtools](https://cdrtools.sourceforge.net/)'un `cdrecord` aracı yapar; bu araç Platter'a gömülü değildir, uygulama onu indirir (bkz. İndir), geliştirme için de `tools/get-tools.ps1` getirir; ikisi de sabit bir SHA-256 özetiyle kontrol eder. FLAC'ı ve sıkıştırılmış formatları Windows'un kendisi çözer.
+Yazma işini Jörg Schilling'in [cdrtools](https://sourceforge.net/projects/schilytools/) paketindeki `cdrecord` yapar. Bu projenin GitHub Actions'ı onu değiştirilmemiş kaynağından derler (`tools/build-cdrecord.sh`, Cygwin içinde) ve çalıştığı Cygwin DLL'iyle birlikte `Platter.exe`'nin içine koyar. cdrecord CDDL, Cygwin LGPL lisanslıdır; her sürümde ikisinin de birebir kaynağını, lisanslarını ve derleme betiğini içeren bir `cdrecord-source.zip` vardır. Başka bir cdrecord derlemesi kullanmak için `PLATTER_TOOLS` ortam değişkenini onun klasörüne ayarla. FLAC'ı ve sıkıştırılmış formatları Windows'un kendisi çözer.
 
 Ses CD'si megabayt değil dakika tutar: çalar sabit hızda sıkıştırılmamış ses ister (saniyede yaklaşık 176 KB). Bu yüzden 80 dakikalık bir CD-R, dosyaların ne kadar küçük olursa olsun 80 dakika alır.
 
@@ -84,8 +84,8 @@ powershell -File tools\build.ps1
 powershell -File tests\run-tests.ps1
 ```
 
-- `get-tools.ps1`, geliştirme için `cdrecord`'u (ve yalnızca testlerde FLAC dosyası üretmek için kullanılan `flac`'ı) `tools\bin` klasörüne indirir.
-- `build.ps1`, `dist\Platter.exe` dosyasını üretir (yaklaşık 75 KB). `dist` içinden çalıştır; araçları `tools\bin` içinde bulur.
+- `get-tools.ps1`, geliştirme için `flac`'ı (yalnızca testlerde FLAC dosyası üretmek için) ve hazır bir `cdrecord`'u `tools\bin` klasörüne indirir.
+- `build.ps1`, `dist\Platter.exe` dosyasını üretir. `tools\cdrecord` klasöründe `tools/build-cdrecord.sh`'ın derlediği dosyalar (ya da bir CI çalışmasının `cdrecord-windows` çıktısı) varsa exe'nin içine konur; yoksa cdrecord `tools\bin` içinde aranır.
 - `run-tests.ps1`, programı derler ve yapay sesle testleri çalıştırır; sürücüne dokunmaz.
 
 ## Dizin yapısı
