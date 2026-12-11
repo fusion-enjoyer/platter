@@ -8,7 +8,9 @@ All notable changes are listed here. The format follows [Keep a Changelog](https
 - `cdrecord`, the program that writes the disc, is now inside `Platter.exe`: no "Download" on the first start, no internet needed, one file. It is built from Jörg Schilling's source (schilytools 2021-09-18, cdrecord 3.02a10) by the project's GitHub Actions in Cygwin, as a 64-bit program with a one-line fix that lets it send commands to the drive on 64-bit Windows, and unpacked to `%LOCALAPPDATA%\Platter` on first use.
 - Every release has a `cdrecord-source.zip` with the exact source of cdrecord and of the Cygwin DLL, their licences (CDDL, LGPL) and the build script.
 
-- "Test run first" now asks "Burn the disc now?" after a good rehearsal instead of going straight on; No leaves the disc blank.
+- "Test run first" now asks "Burn the disc now?" after a good rehearsal instead of going straight on; No leaves the disc blank. The new option "Then burn without asking" keeps the old behaviour for when nobody waits at the computer.
+- With a test run on, the confirmation before burning says so and tells whether Platter will ask again.
+- Closing the window while burning stops cdrecord too; before, it went on writing with no window. The warning says what closing does at that moment.
 
 ### Removed
 - The in-app download of cdrecord from the InfraRecorder package.

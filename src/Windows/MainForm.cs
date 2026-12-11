@@ -56,6 +56,8 @@ namespace Platter.Windows
         readonly Toggle verifyBox = new Toggle();
         readonly Label testLabel = new Label();
         readonly Toggle testBox = new Toggle();
+        readonly Label autoBurnLabel = new Label();
+        readonly Toggle autoBurnBox = new Toggle();
         readonly Label ejectLabel = new Label();
         readonly Toggle ejectBox = new Toggle();
         readonly RoundButton shortcutsButton = new RoundButton();
@@ -67,6 +69,7 @@ namespace Platter.Windows
         readonly Album album = new Album();
         DiscStatus disc = new DiscStatus();
         BurnOptions running;
+        string phase = ""; // the step of the running burn, from its progress reports
         bool checking;
         bool recheck;
         bool busy;
@@ -138,11 +141,21 @@ namespace Platter.Windows
             FormClosing += delegate(object s, FormClosingEventArgs e)
             {
                 if (!busy) return;
-                DialogResult answer = MessageBox.Show(this,
-                    L.S("The disc is still being written. Closing now can ruin it. Close anyway?",
-                        "Disk hâlâ yazılıyor. Şimdi kapatmak diski bozabilir. Yine de kapatılsın mı?"),
-                    "Platter", MessageBoxButtons.YesNo, MessageBoxIcon.Warning, MessageBoxDefaultButton.Button2);
-                if (answer != DialogResult.Yes) e.Cancel = true;
+                // Closing stops cdrecord too; it would otherwise go on writing without a window.
+                string warning;
+                if (phase == "prepare" || phase == "test" || running == null || running.Dummy)
+                    warning = L.S("Closing now stops the test run. Nothing is written; the disc stays blank. Close?",
+                                  "Şimdi kapatmak denemeyi durdurur. Diske bir şey yazılmaz, disk boş kalır. Kapatılsın mı?");
+                else if (phase == "verify")
+                    warning = L.S("The disc is written. Closing now only skips the check. Close?",
+                                  "Disk yazıldı. Şimdi kapatmak yalnızca kontrolü atlar. Kapatılsın mı?");
+                else
+                    warning = L.S("The disc is being written. Closing now stops the burn and the disc will be unusable. Close anyway?",
+                                  "Disk yazılıyor. Şimdi kapatmak yazmayı durdurur ve disk kullanılamaz olur. Yine de kapatılsın mı?");
+                DialogResult answer = MessageBox.Show(this, warning, "Platter",
+                    MessageBoxButtons.YesNo, MessageBoxIcon.Warning, MessageBoxDefaultButton.Button2);
+                if (answer != DialogResult.Yes) { e.Cancel = true; return; }
+                Tools.StopRunning();
             };
 
             DragEnter += OnDragEnter;
@@ -254,19 +267,19 @@ namespace Platter.Windows
             languageBox.SetBounds(24, 206, 252, 30);
             themeBox.SetBounds(24, 270, 252, 30);
 
-            Label[] toggleLabels = { cdTextLabel, verifyLabel, testLabel, ejectLabel };
-            Toggle[] toggles = { cdTextBox, verifyBox, testBox, ejectBox };
+            Label[] toggleLabels = { cdTextLabel, verifyLabel, testLabel, autoBurnLabel, ejectLabel };
+            Toggle[] toggles = { cdTextBox, verifyBox, testBox, autoBurnBox, ejectBox };
             for (int i = 0; i < toggles.Length; i++)
             {
-                toggleLabels[i].SetBounds(24, 332 + i * 34, 200, 22);
+                toggleLabels[i].SetBounds(i == 3 ? 40 : 24, 330 + i * 29, 200, 22); // the auto-burn row belongs to the test run, so it is indented
                 toggleLabels[i].TextAlign = ContentAlignment.MiddleLeft;
-                toggles[i].SetBounds(240, 333 + i * 34, 36, 20);
+                toggles[i].SetBounds(240, 331 + i * 29, 36, 20);
                 Toggle toggle = toggles[i];
-                toggleLabels[i].Click += delegate { toggle.Checked = !toggle.Checked; };
+                toggleLabels[i].Click += delegate { if (toggle.Enabled) toggle.Checked = !toggle.Checked; };
                 toggleLabels[i].Cursor = Cursors.Hand;
             }
 
-            foreach (Control c in new Control[] { speedLabel, gapLabel, languageLabel, themeLabel, cdTextLabel, verifyLabel, testLabel, ejectLabel })
+            foreach (Control c in new Control[] { speedLabel, gapLabel, languageLabel, themeLabel, cdTextLabel, verifyLabel, testLabel, autoBurnLabel, ejectLabel })
             {
                 InfoIcon icon = new InfoIcon();
                 infos[c] = icon;
@@ -277,6 +290,7 @@ namespace Platter.Windows
             cdTextBox.Checked = settings.CdText;
             verifyBox.Checked = settings.Verify;
             testBox.Checked = settings.TestFirst;
+            autoBurnBox.Checked = settings.AutoBurn;
             ejectBox.Checked = settings.Eject;
             loading = false;
 
@@ -299,19 +313,28 @@ namespace Platter.Windows
             };
             cdTextBox.CheckedChanged += delegate { if (!loading) { settings.CdText = cdTextBox.Checked; settings.Save(); } };
             verifyBox.CheckedChanged += delegate { if (!loading) { settings.Verify = verifyBox.Checked; settings.Save(); } };
-            testBox.CheckedChanged += delegate { if (!loading) { settings.TestFirst = testBox.Checked; settings.Save(); } };
+            testBox.CheckedChanged += delegate { ShowAutoBurn(); if (!loading) { settings.TestFirst = testBox.Checked; settings.Save(); } };
+            autoBurnBox.CheckedChanged += delegate { if (!loading) { settings.AutoBurn = autoBurnBox.Checked; settings.Save(); } };
             ejectBox.CheckedChanged += delegate { if (!loading) { settings.Eject = ejectBox.Checked; settings.Save(); } };
 
             // labels as wide as their text, so the info icon right after them is never covered
-            foreach (Label label in new Label[] { speedLabel, gapLabel, languageLabel, themeLabel, cdTextLabel, verifyLabel, testLabel, ejectLabel })
+            foreach (Label label in new Label[] { speedLabel, gapLabel, languageLabel, themeLabel, cdTextLabel, verifyLabel, testLabel, autoBurnLabel, ejectLabel })
                 label.AutoSize = true;
 
             options.Controls.AddRange(new Control[] {
                 optionsTitle, closeOptions, speedLabel, speedBox, gapLabel, gapBox, languageLabel, languageBox, themeLabel, themeBox,
-                cdTextLabel, cdTextBox, verifyLabel, verifyBox, testLabel, testBox, ejectLabel, ejectBox, shortcutsButton });
-            shortcutsButton.SetBounds(24, 478, 252, 30);
+                cdTextLabel, cdTextBox, verifyLabel, verifyBox, testLabel, testBox, autoBurnLabel, autoBurnBox, ejectLabel, ejectBox, shortcutsButton });
+            shortcutsButton.SetBounds(24, 482, 252, 30);
             shortcutsButton.Font = new Font("Segoe UI", 9f);
             shortcutsButton.Click += delegate { ShowShortcuts(); };
+        }
+
+        // "Burn without asking" only means something when there is a test run.
+        void ShowAutoBurn()
+        {
+            autoBurnBox.Enabled = testBox.Checked;
+            autoBurnLabel.ForeColor = testBox.Checked ? T.Text : T.Faint;
+            autoBurnLabel.Cursor = testBox.Checked ? Cursors.Hand : Cursors.Default;
         }
 
         void ToggleOptions()
@@ -450,13 +473,14 @@ namespace Platter.Windows
                 l.ForeColor = t.Muted;
             foreach (Label l in new Label[] { optionsTitle, speedLabel, gapLabel, languageLabel, themeLabel, cdTextLabel, verifyLabel, testLabel, ejectLabel })
                 l.ForeColor = t.Text;
+            ShowAutoBurn();
             foreach (Widget w in new Widget[] { nameField, addButton, sortButton, clearButton, burn })
                 w.SetTheme(t);
             drop.Theme = t;
             drop.Invalidate();
             list.SetTheme(t);
             capBar.SetTheme(t);
-            foreach (Widget w in new Widget[] { shortcutsButton, drives, card, gear, closeOptions, speedBox, gapBox, languageBox, themeBox, cdTextBox, verifyBox, testBox, ejectBox })
+            foreach (Widget w in new Widget[] { shortcutsButton, drives, card, gear, closeOptions, speedBox, gapBox, languageBox, themeBox, cdTextBox, verifyBox, testBox, autoBurnBox, ejectBox })
                 w.SetTheme(t);
             gear.Pressed = settings.OptionsOpen;
             foreach (InfoIcon icon in infos.Values) icon.SetTheme(t);
@@ -491,6 +515,7 @@ namespace Platter.Windows
             cdTextLabel.Text = L.S("Track titles (CD-Text)", "Şarkı isimleri (CD-Text)");
             verifyLabel.Text = L.S("Verify after burning", "Yazınca doğrula");
             testLabel.Text = L.S("Test run first", "Önce deneme yazması");
+            autoBurnLabel.Text = L.S("Then burn without asking", "Sonra sormadan yaz");
             ejectLabel.Text = L.S("Eject when done", "Bitince CD'yi çıkar");
 
             Explain(speedLabel, L.S(
@@ -514,6 +539,9 @@ namespace Platter.Windows
             Explain(testLabel, L.S(
                 "Rehearses the whole burn with the laser off before the real one. If something is wrong, the disc stays blank instead of being wasted. When it goes well, Platter asks before burning. Doubles the time.",
                 "Gerçek yazmadan önce her şeyi lazer kapalıyken prova eder. Bir sorun çıkarsa disk boş kalır, çöpe gitmez. Sorunsuz biterse yazmadan önce sorar. Süreyi iki katına çıkarır."));
+            Explain(autoBurnLabel, L.S(
+                "After a good test run, starts the real burn right away instead of asking. Turn it on when you won't be at the computer. A failed test run never burns.",
+                "Deneme sorunsuz biterse sormadan hemen gerçek yazmaya geçer. Bilgisayarın başında olmayacaksan aç. Deneme başarısız olursa asla yazmaz."));
             Explain(ejectLabel, L.S(
                 "Opens the drive's tray when everything is finished.",
                 "İş bitince sürücünün tepsisini açar."));
@@ -867,6 +895,13 @@ namespace Platter.Windows
                 ? string.Format(L.S("Do a test run of {0}({1} tracks, {2}) on {3}?\n\nNothing will be written.",
                                     "{0}({1} parça, {2}) için {3} sürücüsünde deneme yazması yapılsın mı?\n\nDiske hiçbir şey yazılmaz."),
                                 name, album.Tracks.Count, Time(album.TotalSectors), drive.Letter)
+                : settings.TestFirst
+                ? string.Format(L.S("Burn {0}({1} tracks, {2}) to {3}?\n\nFirst a test run with the laser off, which leaves the disc blank if anything is wrong. ",
+                                    "{0}({1} parça, {2}) {3} sürücüsüne yazılsın mı?\n\nÖnce lazer kapalı bir deneme yapılır; bir sorun çıkarsa disk boş kalır. "),
+                                name, album.Tracks.Count, Time(album.TotalSectors), drive.Letter)
+                  + (settings.AutoBurn
+                     ? L.S("If it goes well, the real burn starts right away; that can't be undone.", "Sorunsuz biterse gerçek yazma hemen başlar; bu geri alınamaz.")
+                     : L.S("If it goes well, Platter asks you before the real burn.", "Sorunsuz biterse gerçek yazmadan önce sana sorulur."))
                 : string.Format(L.S("Burn {0}({1} tracks, {2}) to {3}?\n\nThis can't be undone.",
                                     "{0}({1} parça, {2}) {3} sürücüsüne yazılsın mı?\n\nBu geri alınamaz."),
                                 name, album.Tracks.Count, Time(album.TotalSectors), drive.Letter);
@@ -893,6 +928,8 @@ namespace Platter.Windows
             o.Eject = settings.Eject && !dryRun;
             o.Dummy = dryRun;
             running = o;
+            phase = "prepare";
+            bool autoBurn = settings.AutoBurn;
 
             SetBusy(true, L.S("Preparing tracks…", "Parçalar hazırlanıyor…"), 0);
             ThreadPool.QueueUserWorkItem(delegate
@@ -903,7 +940,8 @@ namespace Platter.Windows
                     catch (InvalidOperationException) { }
                 }, delegate
                 {
-                    // The rehearsal went well: the real burn only starts when the person says so.
+                    // The rehearsal went well: the real burn starts only when the person says so, or chose not to be asked.
+                    if (autoBurn) return true;
                     bool go = false;
                     try { Invoke((MethodInvoker)delegate { go = AskBurnAfterTest(); }); }
                     catch (InvalidOperationException) { }
@@ -927,6 +965,7 @@ namespace Platter.Windows
         void ShowProgress(BurnProgress p)
         {
             if (!busy) return;
+            phase = p.Phase;
             string prefix = dryRun ? L.S("Test run · ", "Deneme · ") : "";
             string where = p.Track + " / " + p.Tracks + " · " + L.Percent(p.Fraction);
             switch (p.Phase)

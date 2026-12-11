@@ -28,7 +28,7 @@ Platter dijital olarak imzalı değil, bu yüzden Windows "bilinmeyen yayıncı"
 5. Tek bir şarkıyı kısaltmak için makasına tıkla: dalga formundaki turuncu tutamakları sürükle (ayrıntı için tekerlekle yakınlaştır, Shift+tekerlekle kaydır, çift tıklayınca şarkının tamamını gör; ya da başlangıcı ve bitişi yaz), başını ve sonunu dinle, **Sessizliği bul** ile tutamakları otomatik yerleştir, müziğin ortasından kestiysen 2 saniyelik yumuşak geçiş ekle. Dosyaların hiç değişmez; sadece diske yazılan ses kesilir.
 6. **Yaz**'a bas ve onayla. Platter parçaları hazırlar, diski yazar, kontrol için geri okur ve tepsiyi açar.
 
-Onay vermeden hiçbir şey yazılmaz; onay penceresi neyin nereye yazılacağını açıkça söyler.
+Onay vermeden hiçbir şey yazılmaz; onay penceresi neyin nereye yazılacağını açıkça söyler. Çalışırken pencereyi kapatmak yazmayı da durdurur: deneme sırasında disk boş kalır, gerçek yazma sırasında disk kullanılamaz olur.
 
 ## Seçenekler
 
@@ -42,6 +42,7 @@ Onay vermeden hiçbir şey yazılmaz; onay penceresi neyin nereye yazılacağın
 | Şarkı isimleri (CD-Text) | Açık, Kapalı | Açık | Gösteren çalarlar için albüm ve şarkı adlarını yazar. |
 | Yazınca doğrula | Açık, Kapalı | Açık | Diskin tamamını geri okuyup dosyalarınla karşılaştırır (birkaç dakika). |
 | Önce deneme yazması | Açık, Kapalı | Kapalı | Gerçek yazmadan önce lazer kapalı bir prova yapar; prova başarısız olursa disk boş kalır, başarılı olursa şimdi yazılsın mı diye sorar. |
+| Sonra sormadan yaz | Açık, Kapalı | Kapalı | Yalnızca deneme yazmasıyla: başarılı provadan sonra sormadan gerçek yazmaya geçer; bilgisayarın başında olmayacaksan aç. |
 | Bitince CD'yi çıkar | Açık, Kapalı | Açık | Sonunda tepsiyi açar. |
 | Görünüm | Açık, Koyu | Windows'un ayarına göre | Açık ya da koyu renkler. |
 

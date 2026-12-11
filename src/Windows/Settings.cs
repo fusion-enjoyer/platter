@@ -15,6 +15,8 @@ namespace Platter.Windows
         public bool CdText = true;
         public bool Verify = true;
         public bool TestFirst;
+        /// <summary>After a good test run, burn without asking (for when nobody waits at the computer).</summary>
+        public bool AutoBurn;
         /// <summary>Seconds of silence between tracks, 0 to <see cref="MaxGap"/>.</summary>
         public int GapSeconds;
         public bool Eject = true;
@@ -51,6 +53,7 @@ namespace Platter.Windows
                 s.CdText = Flag(v, "cdtext", s.CdText);
                 s.Verify = Flag(v, "verify", s.Verify);
                 s.TestFirst = Flag(v, "testfirst", s.TestFirst);
+                s.AutoBurn = Flag(v, "autoburn", s.AutoBurn);
                 s.Eject = Flag(v, "eject", s.Eject);
                 s.OptionsOpen = Flag(v, "options", s.OptionsOpen);
                 if (v.ContainsKey("language") && (v["language"] == "en" || v["language"] == "tr")) s.Language = v["language"];
@@ -71,6 +74,7 @@ namespace Platter.Windows
                 text.AppendLine("cdtext=" + (CdText ? 1 : 0));
                 text.AppendLine("verify=" + (Verify ? 1 : 0));
                 text.AppendLine("testfirst=" + (TestFirst ? 1 : 0));
+                text.AppendLine("autoburn=" + (AutoBurn ? 1 : 0));
                 text.AppendLine("gap=" + GapSeconds);
                 text.AppendLine("eject=" + (Eject ? 1 : 0));
                 text.AppendLine("language=" + Language);

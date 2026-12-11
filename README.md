@@ -28,7 +28,7 @@ Platter isn't code-signed, so Windows may say it is from an unknown publisher: c
 5. To shorten one track, click its scissors: drag the orange handles on the waveform (scroll to zoom in for detail, Shift+scroll to move, double-click to see the whole track; or type the start and end), listen to the start and end, let **Find silence** place the handles, and add a 2-second fade-out if you cut in the middle of the music. Your files are never changed; only the audio written to the disc is cut.
 6. Press **Burn** and confirm. Platter prepares the tracks, burns the disc, reads it back to check it, and opens the tray.
 
-Nothing is written before you confirm, and the confirmation says exactly what will be burned where.
+Nothing is written before you confirm, and the confirmation says exactly what will be burned where. Closing the window while it works stops the burn too: during a test run the disc stays blank, during the real burn the disc is lost.
 
 ## Options
 
@@ -42,6 +42,7 @@ Click the gear button next to **Burn**; the options open in a column on the righ
 | Track titles (CD-Text) | On, Off | On | Writes album and track names for players that show them. |
 | Verify after burning | On, Off | On | Reads the whole disc back and compares it with your files (a few minutes). |
 | Test run first | On, Off | Off | Rehearses the burn with the laser off before the real one; a failed rehearsal leaves the disc blank, a good one asks whether to burn now. |
+| Then burn without asking | On, Off | Off | Only with a test run: starts the real burn right after a good rehearsal instead of asking, for when you won't be at the computer. |
 | Eject when done | On, Off | On | Opens the tray at the end. |
 | Appearance | Light, Dark | As Windows is set | Light or dark colours. |
 

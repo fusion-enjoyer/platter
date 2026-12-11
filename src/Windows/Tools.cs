@@ -64,6 +64,7 @@ namespace Platter.Windows
             {
                 process.StartInfo = info;
                 process.Start();
+                lock (runningGate) running = process;
                 System.Threading.ThreadStart pump1 = delegate { Pump(process.StandardOutput, onLine, gate); };
                 System.Threading.ThreadStart pump2 = delegate { Pump(process.StandardError, onLine, gate); };
                 System.Threading.Thread t1 = new System.Threading.Thread(pump1);
@@ -73,7 +74,23 @@ namespace Platter.Windows
                 process.WaitForExit();
                 t1.Join();
                 t2.Join();
+                lock (runningGate) running = null;
                 return process.ExitCode;
+            }
+        }
+
+        static readonly object runningGate = new object();
+        static Process running;
+
+        /// <summary>Ends the program RunStreaming is waiting for (cdrecord while burning), if any. Used when the window closes.</summary>
+        public static void StopRunning()
+        {
+            lock (runningGate)
+            {
+                if (running == null) return;
+                try { running.Kill(); running.WaitForExit(5000); }
+                catch (InvalidOperationException) { }
+                catch (System.ComponentModel.Win32Exception) { }
             }
         }
 
