@@ -4,6 +4,8 @@ All notable changes are listed here. The format follows [Keep a Changelog](https
 
 ## [Unreleased]
 
+## [0.2.3] - 2026-12-11
+
 ### Added
 - Burn history: the clock button next to Burn (or Ctrl+H) lists every burned disc with its name, date and time. Clicking one shows its tracks in burn order with their artists and lengths, and whether it was verified. "Load this list again" puts the same files back with the titles, artists and cuts they were burned with; "Remove from history" forgets a disc. Kept in `%APPDATA%\Platter\history.txt`; test runs are not recorded.
 
