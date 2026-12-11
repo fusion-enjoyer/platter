@@ -52,6 +52,11 @@ printf '#!/bin/sh\nexec "%s" %s "$@"\n' "$REALGCC" "$WARN" > "$WORK/cc/gcc"
 chmod +x "$WORK/cc/gcc"
 PATH="$WORK/cc:$PATH"
 export PATH
+# Without translations: otherwise configure finds Cygwin's libintl and cdrecord would need cygintl-8.dll and
+# cygiconv-2.dll too. cdrecord only has English messages anyway. These preset configure's cached answers.
+ac_cv_lib_intl_gettext=no
+ac_cv_have_gettext=no
+export ac_cv_lib_intl_gettext ac_cv_have_gettext
 # The bootstrap Makefile builds Schilling's own smake first and then runs it. Not in parallel: smake
 # rejects GNU make's jobserver flags.
 ( cd "$SRC" && make ) > "$WORK/build.log" 2>&1 || { tail -60 "$WORK/build.log"; exit 1; }
@@ -71,7 +76,8 @@ CYGWIN*)
     cp "$EXE" "$OUT/bin/cdrecord.exe"
     cp /usr/bin/cygwin1.dll "$OUT/bin/"
     # cdrecord must need nothing but cygwin1.dll and Windows' own DLLs, or the embedded copy would not run.
-    extra=$(cygcheck "$OUT/bin/cdrecord.exe" | sed 's/^ *//' | grep -iv -e '^C:\\Windows\\' -e 'cdrecord.exe$' -e 'cygwin1.dll$' || true)
+    # (cygcheck also lists Windows' own api-ms-win-* stubs, found wherever; only DLLs from Cygwin itself matter.)
+    extra=$(cygcheck "$OUT/bin/cdrecord.exe" | sed 's/^ *//' | grep -i '\\cygwin[^\\]*\\bin\\' | grep -iv 'cygwin1.dll$' || true)
     if [ -n "$extra" ]; then echo "cdrecord.exe needs more DLLs than cygwin1.dll:" >&2; echo "$extra" >&2; exit 1; fi
 
     # Cygwin is LGPL: ship the source of exactly the DLL we ship. The package version comes from the installed package.
