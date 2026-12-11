@@ -19,11 +19,22 @@ A tiny desktop tool that burns a folder of FLAC/WAV files to a standard audio CD
 | - | Track trimming (requested by the maintainer): per-track trim panel with waveform, fade-out; "Trim silence" for the whole list when it does not fit | done; dragging handles and listening not yet tried by hand |
 | 7 | Linux front end over the same Core (plug a decoder such as ffmpeg into `Codecs`) | next |
 
+## Next steps (agreed with the maintainer, in this order)
+
+1. **Real-disc check** with one blank CD-R (needs the maintainer to insert it and press Burn): a list with trimmed and faded tracks, a 2 s pause between tracks, verify on, test run first on, some M4A sources. Confirm the read-back verification passes and the PREGAP gaps play. Also try, on a machine without InfraRecorder, the first-run "Download" of cdrecord in the status card.
+2. **Release v0.2.0**: everything since 0.1.0 (track list, header sorting, trimming, dark mode, options column, status card, FLAC via Windows, shortcuts). Follow "Releasing" below.
+3. **Bundle cdrecord, built from source**: build cdrecord (cdrtools) in GitHub Actions from its source, embed the binary in Platter (or ship it next to the exe), and attach the exact source archives (cdrtools and the Cygwin DLL it needs) plus their licence texts to every release, so the GPL/CDDL terms are met. Then the in-app download goes away and Platter is a single file. Until this is done, the "do not bundle" rule below stands.
+4. **Linux front end** (roadmap step 7): new UI over `src/Core`; `cdrecord`/`wodim` and ffmpeg from the distribution's packages plugged into `Codecs`; raw sector reading for verification via Linux CD-ROM ioctls.
+
+Later, if ever: code signing (needs a paid certificate) to remove Windows' "unknown publisher" warning.
+
+Also unverified so far: the CI results of the last few pushes were not looked at (the public GitHub API rate limit was hit; read them on the Actions page instead).
+
 ## Hard constraints
 
 - **Windows build uses only what ships with Windows.** C# 5 via `csc.exe` from .NET Framework 4 (`%WINDIR%\Microsoft.NET\Framework64\v4.0.30319`). No SDK, no NuGet, no new runtime dependencies. This means **no C# 6+ syntax**: no `?.`, no `$"..."`, no `nameof`, no expression-bodied members, no `out var`, no auto-property initializers.
 - **`src/Core` has no UI and no Windows-only APIs.** It must stay reusable on Linux. Anything that touches WinForms, WMI, drive letters or the registry goes in `src/Windows`.
-- **External tools run as separate processes** (`cdrecord`, `flac`). They are never committed; `tools/get-tools.ps1` downloads them with pinned SHA-256 checksums into `tools/bin/` (git-ignored). Do not bundle binaries or link them in.
+- **External tools run as separate processes** (`cdrecord`, `flac`). They are never committed; `tools/get-tools.ps1` downloads them with pinned SHA-256 checksums into `tools/bin/` (git-ignored). Do not bundle binaries or link them in (until next step 3, building cdrecord from source with its source shipped, is done).
 - **Never burn a disc, and never delete or overwrite user files, unless the user explicitly asked.** Tests must not touch an optical drive. Use `cdrecord -dummy` for rehearsals.
 - **No personal data in the repository**: no real names, e-mail addresses, home paths, drive serials or user music. Screenshots must come from synthetic data. Commits use the project's GitHub no-reply identity.
 
