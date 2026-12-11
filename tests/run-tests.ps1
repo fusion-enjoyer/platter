@@ -477,6 +477,24 @@ public static class TestAudio {
     Check 'scanbus: match by name' ([Platter.Core.CdrecordOutput]::Match($entries, 'HL-DT-ST DVDRAM GH24NSD1 ATA Device')).Address '0,2,0'
     Check 'scanbus: no match' ([Platter.Core.CdrecordOutput]::Match($entries, 'Unknown drive')) $null
 
+    # --- burn history
+    $rec = [Platter.Core.BurnRecord]::FromAlbum($a, (New-Object DateTime 2026, 12, 11, 15, 30, 5), 'verified', 2)
+    Check 'history: tracks in disc order' (($rec.Tracks | ForEach-Object Title) -join '|') (($a.Tracks | ForEach-Object Title) -join '|')
+    Check 'history: disc name' $rec.Title 'wavs'
+    $rec.Title = "Road`tTrip"; $rec.Tracks[0].Artist = "Two`nLines"; $rec.Tracks[0].TrimStart = 44100; $rec.Tracks[0].FadeOut = $true
+    $recs = New-Object 'System.Collections.Generic.List[Platter.Core.BurnRecord]'; $recs.Add($rec)
+    $text = [Platter.Core.BurnHistory]::Format($recs)
+    $back = [Platter.Core.BurnHistory]::Parse($text + "disc`tnot a date`tok`t0`tx`ty`ntrack`torphan`t`t1`t0`t0`t0`tp`nsomething new`n")
+    Check 'history: one disc read back, bad lines skipped' $back.Count 1
+    Check 'history: tabs and line breaks become spaces' "$($back[0].Title)|$($back[0].Tracks[0].Artist)" 'Road Trip|Two Lines'
+    Check 'history: date, result and gap' "$($back[0].When.ToString('yyyy-MM-dd HH:mm:ss'))|$($back[0].Result)|$($back[0].GapSeconds)" '2026-12-11 15:30:05|verified|2'
+    Check 'history: track details' "$($back[0].Tracks.Count)|$($back[0].Tracks[0].TrimStart)|$($back[0].Tracks[0].FadeOut)|$($back[0].Tracks[0].Path)|$($back[0].Tracks[0].Seconds)" "$($a.Tracks.Count)|44100|True|$($a.Tracks[0].Path)|3"
+    $hist = Join-Path $tmp 'history\history.txt'
+    Check 'history: missing file is empty' ([Platter.Core.BurnHistory]::Load($hist)).Count 0
+    $older = [Platter.Core.BurnRecord]::FromAlbum($a, (New-Object DateTime 2026, 1, 2), 'ok', 0); $older.Title = 'Older'
+    [void][Platter.Core.BurnHistory]::Add($hist, $older); [void][Platter.Core.BurnHistory]::Add($hist, $rec)
+    Check 'history: newest first' (([Platter.Core.BurnHistory]::Load($hist) | ForEach-Object Title) -join '|') 'Road Trip|Older'
+
     # --- cdrecord carried inside Platter.exe (only when the build embedded it; CI always does)
     if (Test-Path (Join-Path $root 'tools\cdrecord\cdrecord.exe')) {
         Check 'bundled: embedded' ([Platter.Windows.BundledTools]::Present) $true

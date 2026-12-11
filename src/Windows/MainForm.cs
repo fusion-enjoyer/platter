@@ -32,6 +32,7 @@ namespace Platter.Windows
         readonly StatusCard card = new StatusCard();
         readonly RoundButton burn = new RoundButton();
         readonly IconButton gear = new IconButton();
+        readonly IconButton historyButton = new IconButton();
         // Not shown: they hold the disc line, the status line and the small note; RefreshCard turns them into the card.
         readonly Label discLabel = new Label();
         readonly Label status = new Label();
@@ -69,6 +70,7 @@ namespace Platter.Windows
         readonly Album album = new Album();
         DiscStatus disc = new DiscStatus();
         BurnOptions running;
+        Album burning; // the list being burned, for the history
         string phase = ""; // the step of the running burn, from its progress reports
         bool checking;
         bool recheck;
@@ -102,6 +104,7 @@ namespace Platter.Windows
             {
                 if (e.KeyCode == Keys.F1) { ShowShortcuts(); e.Handled = true; }
                 else if (e.Control && e.KeyCode == Keys.O && !busy) { ChooseFiles(); e.Handled = true; }
+                else if (e.Control && e.KeyCode == Keys.H && !busy) { ShowHistory(); e.Handled = true; }
             };
 
             tips.AutoPopDelay = 20000;
@@ -131,7 +134,7 @@ namespace Platter.Windows
 
             Controls.AddRange(new Control[] {
                 drop, nameLabel, nameField, list, addButton, sortButton, clearButton, capBar,
-                driveLabel, drives, card, burn, gear, options, trimPanel });
+                driveLabel, drives, card, burn, historyButton, gear, options, trimPanel });
             foreach (Label holder in new Label[] { discLabel, status, note })
             {
                 holder.TextChanged += delegate { RefreshCard(); };
@@ -224,7 +227,7 @@ namespace Platter.Windows
             card.SetBounds(24, 396, 352, 62);
             card.ActionClicked += delegate { if (cardAction == "trim") TrimAllSilence(); };
 
-            burn.SetBounds(24, 468, 304, 40);
+            burn.SetBounds(24, 468, 256, 40);
             burn.Primary = true;
             burn.Font = new Font("Segoe UI", 10.5f, FontStyle.Bold);
             burn.Cursor = Cursors.Hand;
@@ -234,6 +237,11 @@ namespace Platter.Windows
             gear.Glyph = ""; // settings gear
             gear.GlyphSize = 14f;
             gear.Click += delegate { ToggleOptions(); };
+
+            historyButton.SetBounds(288, 468, 40, 40);
+            historyButton.Glyph = "\uE81C"; // history clock
+            historyButton.GlyphSize = 14f;
+            historyButton.Click += delegate { ShowHistory(); };
         }
 
         void BuildOptions()
@@ -360,6 +368,79 @@ namespace Platter.Windows
             using (ShortcutsWindow window = new ShortcutsWindow(T)) window.ShowDialog(this);
         }
 
+        void ShowHistory()
+        {
+            if (busy) return;
+            BurnRecord chosen = null;
+            using (HistoryWindow window = new HistoryWindow(T, Settings.HistoryPath))
+                if (window.ShowDialog(this) == DialogResult.OK) chosen = window.ToLoad;
+            if (chosen != null) LoadFromHistory(chosen);
+        }
+
+        /// <summary>Puts a burned disc's list back: its files in disc order, with the titles, artists and cuts it was burned with.</summary>
+        void LoadFromHistory(BurnRecord record)
+        {
+            if (busy || analyzing) return;
+            if (album.Tracks.Count > 0)
+            {
+                string question = string.Format(L.S("Replace the current list with \"{0}\"?", "Şu anki liste \"{0}\" ile değiştirilsin mi?"),
+                                                HistoryWindow.DiscName(record));
+                if (MessageBox.Show(this, question, "Platter", MessageBoxButtons.YesNo, MessageBoxIcon.Question, MessageBoxDefaultButton.Button1) != DialogResult.Yes)
+                    return;
+            }
+
+            List<TrackInfo> found = new List<TrackInfo>();
+            int missing = 0;
+            foreach (BurnedTrack b in record.Tracks)
+            {
+                if (b.Path.Length == 0 || !File.Exists(b.Path)) { missing++; continue; }
+                TrackInfo t;
+                try { t = AlbumScanner.ScanFile(b.Path); }
+                catch (IOException) { missing++; continue; }
+                catch (UnauthorizedAccessException) { missing++; continue; }
+                t.Title = b.Title;
+                t.Artist = b.Artist;
+                if (b.TrimStart + b.TrimEnd < t.CdSamples) // the file may have changed since
+                {
+                    t.TrimStart = b.TrimStart;
+                    t.TrimEnd = b.TrimEnd;
+                }
+                t.FadeOut = b.FadeOut;
+                found.Add(t);
+            }
+
+            album.Clear();
+            album.Add(found);
+            if (found.Count > 0)
+            {
+                album.Title = record.Title;
+                album.Artist = record.Artist;
+            }
+            list.ClearSort();
+            ShowList();
+            if (found.Count == 0)
+                SetStatus(L.S("None of that disc's files were found. They may have been moved or deleted.",
+                              "Bu diskin dosyalarının hiçbiri bulunamadı. Taşınmış ya da silinmiş olabilirler."), T.Danger);
+            else if (missing > 0)
+                SetStatus(string.Format(L.S("{0} of {1} files were not found (moved or deleted); the rest are in the list.",
+                                            "{1} dosyadan {0} tanesi bulunamadı (taşınmış ya da silinmiş); kalanlar listede."),
+                                        missing, record.Tracks.Count), T.Danger);
+            else
+                list.Select(0);
+        }
+
+        // Adds a burned disc to the history. A failure to save must never spoil the result of the burn.
+        void RecordBurn(BurnResult result)
+        {
+            if (dryRun || burning == null) return;
+            bool written = result.Ok || result.Problem == "verify";
+            if (!written) return;
+            string outcome = result.Verify == null ? "ok" : result.Ok ? "verified" : "mismatch";
+            try { BurnHistory.Add(Settings.HistoryPath, BurnRecord.FromAlbum(burning, DateTime.Now, outcome, running != null ? running.GapSeconds : 0)); }
+            catch (Exception) { }
+            burning = null;
+        }
+
         void OpenTrim(int index)
         {
             if (busy || analyzing || index < 0 || index >= album.Tracks.Count) return;
@@ -480,7 +561,7 @@ namespace Platter.Windows
             drop.Invalidate();
             list.SetTheme(t);
             capBar.SetTheme(t);
-            foreach (Widget w in new Widget[] { shortcutsButton, drives, card, gear, closeOptions, speedBox, gapBox, languageBox, themeBox, cdTextBox, verifyBox, testBox, autoBurnBox, ejectBox })
+            foreach (Widget w in new Widget[] { shortcutsButton, drives, card, gear, historyButton, closeOptions, speedBox, gapBox, languageBox, themeBox, cdTextBox, verifyBox, testBox, autoBurnBox, ejectBox })
                 w.SetTheme(t);
             gear.Pressed = settings.OptionsOpen;
             foreach (InfoIcon icon in infos.Values) icon.SetTheme(t);
@@ -503,6 +584,7 @@ namespace Platter.Windows
             clearButton.Text = L.S("Clear list", "Listeyi temizle");
             driveLabel.Text = L.S("Drive", "Sürücü");
             tips.SetToolTip(gear, L.S("Options", "Seçenekler"));
+            tips.SetToolTip(historyButton, L.S("Burn history  (Ctrl+H)", "Yazdırma geçmişi  (Ctrl+H)"));
             tips.SetToolTip(closeOptions, L.S("Close options", "Seçenekleri kapat"));
             if (!busy) burn.Text = L.S("Burn", "Yaz");
 
@@ -918,6 +1000,7 @@ namespace Platter.Windows
             snapshot.Add(album.Tracks);
             snapshot.Title = album.Title;
             snapshot.Artist = album.Artist;
+            burning = snapshot;
 
             BurnOptions o = new BurnOptions();
             o.Speed = settings.Speed;
@@ -991,6 +1074,7 @@ namespace Platter.Windows
         void FinishBurn(BurnResult result)
         {
             SetBusy(false, "", 0);
+            RecordBurn(result);
             if (result.Ok)
             {
                 if (dryRun)
@@ -1051,6 +1135,7 @@ namespace Platter.Windows
             burn.Cursor = on ? Cursors.Default : Cursors.Hand; // stays enabled so it keeps readable; OnBurn ignores clicks while busy
             burn.Text = on ? L.S("Burning…", "Yazılıyor…") : L.S("Burn", "Yaz");
             gear.Enabled = !on;
+            historyButton.Enabled = !on;
             progress = on ? fraction : -1;
             if (on)
             {
