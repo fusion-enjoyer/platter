@@ -4,6 +4,8 @@ All notable changes are listed here. The format follows [Keep a Changelog](https
 
 ## [Unreleased]
 
+## [0.2.0] - 2026-12-11
+
 ### Changed
 - Options open from a gear button next to Burn; they use Platter's own segmented buttons and switches; "Appearance: Light | Dark" replaces the dark-mode checkbox.
 - One status card under the drive replaces the separate disc line, message line, progress bar and note; it is coloured by state and shows the progress while burning. The window is a little shorter.
