@@ -13,7 +13,7 @@ namespace Platter.Windows
     {
         const int MainWidth = 400;
         const int OptionsWidth = 300;
-        const int WindowHeight = 512;
+        const int WindowHeight = 524;
 
         // top: the drop box when the list is empty, otherwise name fields + track list + capacity
         readonly DropPanel drop = new DropPanel();
@@ -70,6 +70,7 @@ namespace Platter.Windows
         bool checking;
         bool recheck;
         bool busy;
+        bool resultShown; // a burn result stays in the card until the list changes or the next burn starts
         bool loading;
         bool installing;
         bool analyzing;
@@ -208,16 +209,16 @@ namespace Platter.Windows
             drives.SetBounds(24, 356, 352, 32);
             drives.SelectedIndexChanged += delegate { RefreshDisc(); };
 
-            card.SetBounds(24, 396, 352, 50);
+            card.SetBounds(24, 396, 352, 62);
             card.ActionClicked += delegate { if (cardAction == "tools") InstallTools(); else if (cardAction == "trim") TrimAllSilence(); };
 
-            burn.SetBounds(24, 456, 304, 40);
+            burn.SetBounds(24, 468, 304, 40);
             burn.Primary = true;
             burn.Font = new Font("Segoe UI", 10.5f, FontStyle.Bold);
             burn.Cursor = Cursors.Hand;
             burn.Click += delegate { OnBurn(); };
 
-            gear.SetBounds(336, 456, 40, 40);
+            gear.SetBounds(336, 468, 40, 40);
             gear.Glyph = ""; // settings gear
             gear.GlyphSize = 14f;
             gear.Click += delegate { ToggleOptions(); };
@@ -309,7 +310,7 @@ namespace Platter.Windows
             options.Controls.AddRange(new Control[] {
                 optionsTitle, closeOptions, speedLabel, speedBox, gapLabel, gapBox, languageLabel, languageBox, themeLabel, themeBox,
                 cdTextLabel, cdTextBox, verifyLabel, verifyBox, testLabel, testBox, ejectLabel, ejectBox, shortcutsButton });
-            shortcutsButton.SetBounds(24, 466, 252, 30);
+            shortcutsButton.SetBounds(24, 478, 252, 30);
             shortcutsButton.Font = new Font("Segoe UI", 9f);
             shortcutsButton.Click += delegate { ShowShortcuts(); };
         }
@@ -633,6 +634,7 @@ namespace Platter.Windows
         /// <summary>Shows the list (or the drop box when it is empty) and everything that depends on it.</summary>
         void ShowList()
         {
+            resultShown = false;
             if (album.Tracks.Count == 0) album.Clear();
             if (trimPanel.Visible && !album.Tracks.Contains(trimPanel.Track)) CloseTrim(); // the track being trimmed was removed
             bool has = album.Tracks.Count > 0;
@@ -713,7 +715,7 @@ namespace Platter.Windows
 
         void UpdateStatus()
         {
-            if (busy) return;
+            if (busy || resultShown) return;
             if (album.Tracks.Count == 0) { SetStatus("", T.Text); return; }
 
             string problems = Problems(album);
@@ -891,6 +893,7 @@ namespace Platter.Windows
         void OnBurn()
         {
             if (busy || checking || installing) return;
+            resultShown = false;
             if (ToolInstaller.Missing) { SetStatus(L.S("Download the CD writing tool first.", "Önce CD yazma aracını indir."), T.Danger); return; }
             note.Text = "";
             if (album.Tracks.Count == 0) { SetStatus(L.S("Add some music first.", "Önce müzik ekle."), T.Text); return; }
@@ -981,6 +984,7 @@ namespace Platter.Windows
                     SetStatus(L.S("Done. The disc matches your files.", "Bitti. Disk dosyalarınla birebir aynı."), T.Success);
                 else
                     SetStatus(L.S("Done. Your CD is ready.", "Bitti. CD'n hazır."), T.Success);
+                resultShown = true;
                 note.Text = running != null && running.Eject ? L.S("The tray was opened.", "Sürücü tepsisi açıldı.") : "";
                 RefreshDisc();
                 return;
@@ -1007,6 +1011,7 @@ namespace Platter.Windows
                 default: text = L.S("Burning failed. The disc may be unusable.", "Yazma başarısız oldu. Disk kullanılamaz olabilir."); break;
             }
             SetStatus(text, T.Danger);
+            resultShown = true;
             if (result.Detail.Length > 0)
                 MessageBox.Show(this, text + "\n\n" + result.Detail, "Platter", MessageBoxButtons.OK, MessageBoxIcon.Error);
             RefreshDisc();

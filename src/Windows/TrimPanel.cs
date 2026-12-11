@@ -268,7 +268,7 @@ namespace Platter.Windows
             keys.GlyphSize = 11f;
             keys.Outlined = false;
             keys.Click += delegate { if (ShortcutsRequested != null) ShortcutsRequested(this, EventArgs.Empty); };
-            shortcuts.SetBounds(24, 456, 252, 30);
+            shortcuts.SetBounds(24, 468, 252, 30);
             shortcuts.Font = new Font("Segoe UI", 9f);
             shortcuts.Click += delegate { if (ShortcutsRequested != null) ShortcutsRequested(this, EventArgs.Empty); };
             subtitle.SetBounds(24, 44, 252, 20);

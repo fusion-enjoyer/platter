@@ -21,6 +21,8 @@ All notable changes are listed here. The format follows [Keep a Changelog](https
 
 ### Fixed
 - Scrolling the list no longer draws track titles over the column headers.
+- While preparing and burning, the progress bar no longer covers the second line of the status card; the card is a little taller.
+- The result of a burn ("Done. The disc matches your files." or the problem) stays in the status card after the tray opens, until the list changes or the next burn starts.
 
 ## [0.1.0] - 2026-12-10
 

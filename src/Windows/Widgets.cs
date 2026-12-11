@@ -436,7 +436,10 @@ namespace Platter.Windows
 
             bool bar = progress >= 0;
             int lineH = Font.Height + 2;
-            int textTop = bar ? 8 : (Height - (detail.Length > 0 ? lineH * 2 : lineH)) / 2;
+            int lines = detail.Length > 0 ? 2 : 1;
+            // With a bar, the text and the bar below it are centred together, so the bar never covers the detail line.
+            int block = lineH * lines + (bar ? 9 : 0);
+            int textTop = (Height - block) / 2;
             int textLeft = bar ? 12 : 26;
             if (!bar) using (SolidBrush b = new SolidBrush(dot)) g.FillEllipse(b, 12, textTop + lineH / 2 - 4, 8, 8);
 
@@ -458,7 +461,7 @@ namespace Platter.Windows
 
             if (bar)
             {
-                RectangleF track = new RectangleF(12, Height - 13, Width - 24, 5);
+                RectangleF track = new RectangleF(12, textTop + lineH * lines + 4, Width - 24, 5);
                 using (GraphicsPath p = Draw.Rounded(track, 2.5f))
                 using (SolidBrush b = new SolidBrush(theme.Track)) g.FillPath(b, p);
                 float w = (float)(track.Width * Math.Max(0, Math.Min(1, progress)));
