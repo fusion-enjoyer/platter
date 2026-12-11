@@ -14,9 +14,9 @@ You can expect a first answer within about a week. Platter is a hobby project ma
 
 ## What counts
 
-Platter runs on your computer with your permissions. It reads audio files you point it at, starts helper programs (`cdrecord`, `flac`) and writes to an optical drive. Examples of relevant problems: a crafted audio file or tag that makes the program run commands or write outside its temporary folder, or a way to make the helper-tool download accept an unverified file.
+Platter runs on your computer with your permissions. It reads audio files you point it at, starts `cdrecord` (and `flac`, if it is installed) as separate programs and writes to an optical drive. Examples of relevant problems: a crafted audio file or tag that makes the program run commands or write outside its temporary folder, or a way to make Platter run a different `cdrecord` than the one it carries.
 
-The helper tools are downloaded from their official sources and checked against pinned SHA-256 checksums (`tools/get-tools.ps1`). Vulnerabilities in the tools themselves should be reported to their own projects.
+`cdrecord` and the Cygwin DLL it needs are built from source by this project's GitHub Actions and carried inside `Platter.exe`; each release attaches that exact source as `cdrecord-source.zip`. Platter unpacks them to `%LOCALAPPDATA%\Platter` and the first time it needs them in a session compares their SHA-256 with its own copy, rewriting any file that differs. `tools/get-tools.ps1`, used only for development, downloads its tools from their official sources and checks pinned SHA-256 checksums. Vulnerabilities in the tools themselves should be reported to their own projects.
 
 ---
 
@@ -34,6 +34,6 @@ Yaklaşık bir hafta içinde ilk yanıtı bekleyebilirsin. Platter tek kişinin 
 
 ## Neler kapsamda
 
-Platter bilgisayarında senin yetkilerinle çalışır. Gösterdiğin ses dosyalarını okur, yardımcı programları (`cdrecord`, `flac`) başlatır ve optik sürücüye yazar. İlgili sorunlara örnek: özel hazırlanmış bir ses dosyasının ya da etiketin programa komut çalıştırtması ya da geçici klasörü dışına yazdırması, ya da yardımcı araç indirmesinin doğrulanmamış bir dosyayı kabul etmesi.
+Platter bilgisayarında senin yetkilerinle çalışır. Gösterdiğin ses dosyalarını okur, `cdrecord`'u (ve kuruluysa `flac`'ı) ayrı programlar olarak başlatır ve optik sürücüye yazar. İlgili sorunlara örnek: özel hazırlanmış bir ses dosyasının ya da etiketin programa komut çalıştırtması ya da geçici klasörü dışına yazdırması, ya da Platter'ın içinde taşıdığından başka bir `cdrecord` çalıştırmasının sağlanması.
 
-Yardımcı araçlar resmî kaynaklarından indirilir ve sabitlenmiş SHA-256 özetleriyle kontrol edilir (`tools/get-tools.ps1`). Araçların kendi açıklarını kendi projelerine bildir.
+`cdrecord` ve ihtiyaç duyduğu Cygwin DLL'i bu projenin GitHub Actions'ı tarafından kaynak koddan derlenir ve `Platter.exe`'nin içinde taşınır; her sürüm bu kaynağın aynısını `cdrecord-source.zip` olarak ekler. Platter bunları `%LOCALAPPDATA%\Platter` klasörüne açar ve her oturumda onlara ilk ihtiyaç duyduğunda SHA-256 özetlerini kendi kopyasıyla karşılaştırır, farklı olan dosyayı yeniden yazar. Yalnızca geliştirmede kullanılan `tools/get-tools.ps1` araçlarını resmî kaynaklarından indirir ve sabitlenmiş SHA-256 özetleriyle kontrol eder. Araçların kendi açıklarını kendi projelerine bildir.
