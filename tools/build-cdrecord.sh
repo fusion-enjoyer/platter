@@ -84,13 +84,20 @@ CYGWIN*)
     CYGWIN_VERSION=$(cygcheck -cd cygwin | awk '$1 == "cygwin" { print $2 }')
     [ -n "$CYGWIN_VERSION" ] || { echo "Cannot tell the installed Cygwin version" >&2; exit 1; }
     echo "== Fetching the source of Cygwin $CYGWIN_VERSION"
-    CYGSRC="$OUT/source/cygwin-$CYGWIN_VERSION-src.tar.xz"
-    curl --silent --show-error --location --fail --retry 3 --output "$CYGSRC" \
-        "$CYGWIN_MIRROR/x86_64/release/cygwin/cygwin-$CYGWIN_VERSION-src.tar.xz"
+    # The package index names the source archive of each version, with its SHA-512.
+    curl --silent --show-error --location --fail --retry 3 "$CYGWIN_MIRROR/x86_64/setup.xz" | xz -d > "$WORK/setup.ini"
+    set -- $(awk -v v="$CYGWIN_VERSION" '
+        /^@ / { pkg = $2 }
+        pkg == "cygwin" && /^version:/ { ver = $2 }
+        pkg == "cygwin" && ver == v && /^source:/ { print $2, $4; exit }' "$WORK/setup.ini")
+    [ $# -eq 2 ] || { echo "Cygwin $CYGWIN_VERSION source not found in setup.ini" >&2; exit 1; }
+    CYGSRC="$OUT/source/$(basename "$1")"
+    curl --silent --show-error --location --fail --retry 3 --output "$CYGSRC" "$CYGWIN_MIRROR/$1"
+    echo "$2  $CYGSRC" | sha512sum -c - >/dev/null || { echo "Checksum mismatch for $1" >&2; exit 1; }
     # The licence texts as they are in that source.
     mkdir "$WORK/cyg"
     tar -xJf "$CYGSRC" -C "$WORK/cyg"
-    inner=$(find "$WORK/cyg" -maxdepth 1 -name '*.tar.*' | head -n 1)
+    inner=$(find "$WORK/cyg" -maxdepth 2 -name '*.tar.*' | head -n 1)
     if [ -n "$inner" ]; then tar -xf "$inner" -C "$WORK/cyg"; fi
     for f in COPYING CYGWIN_LICENSE COPYING.LIB; do
         found=$(find "$WORK/cyg" -path "*/winsup/$f" | head -n 1)
@@ -101,6 +108,7 @@ CYGWIN*)
 *)
     cp "$EXE" "$OUT/bin/cdrecord"
     CYGWIN_VERSION=none
+    CYGSRC=none
     ;;
 esac
 
@@ -112,7 +120,7 @@ esac
     echo "cdrecord and the libraries it uses are under the CDDL 1.0 (schilytools-CDDL.Schily.txt);"
     echo "see schilytools-COPYING for the licence of each part."
     echo "cygwin1.dll is the unmodified DLL of the Cygwin package $CYGWIN_VERSION, under the LGPL 3 (cygwin-COPYING*)."
-    echo "Their complete source is in this folder: schily-$SCHILY_VERSION.tar.bz2 and cygwin-$CYGWIN_VERSION-src.tar.xz."
+    echo "Their complete source is in this folder: schily-$SCHILY_VERSION.tar.bz2 and ${CYGSRC##*/}."
     echo
     echo "$("$EXE" -version 2>&1 | head -n 1)"
     echo
