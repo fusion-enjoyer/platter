@@ -43,6 +43,15 @@ SRC="$WORK/schily-$SCHILY_VERSION"
 done )
 
 echo "== Building (this takes a while under Cygwin)"
+# GCC 14 turned old C habits into errors (the 2021 source calls eaccess() without Cygwin declaring it, for example).
+# Put them back to warnings through a gcc wrapper, which both the bootstrap smake and the real build pick up.
+WARN="-Wno-error=implicit-function-declaration -Wno-error=implicit-int -Wno-error=int-conversion -Wno-error=incompatible-pointer-types"
+REALGCC=$(command -v gcc)
+mkdir "$WORK/cc"
+printf '#!/bin/sh\nexec "%s" %s "$@"\n' "$REALGCC" "$WARN" > "$WORK/cc/gcc"
+chmod +x "$WORK/cc/gcc"
+PATH="$WORK/cc:$PATH"
+export PATH
 # The bootstrap Makefile builds Schilling's own smake first and then runs it. Not in parallel: smake
 # rejects GNU make's jobserver flags.
 ( cd "$SRC" && make ) > "$WORK/build.log" 2>&1 || { tail -60 "$WORK/build.log"; exit 1; }
@@ -93,7 +102,7 @@ esac
     echo "cdrecord for Platter"
     echo
     echo "cdrecord was built from unmodified schilytools $SCHILY_VERSION (Joerg Schilling) by build-cdrecord.sh,"
-    echo "in Cygwin $CYGWIN_VERSION with $(gcc --version | head -n 1)."
+    echo "in Cygwin $CYGWIN_VERSION with $(gcc --version | head -n 1), warnings kept as warnings: $WARN."
     echo "cdrecord and the libraries it uses are under the CDDL 1.0 (schilytools-CDDL.Schily.txt);"
     echo "see schilytools-COPYING for the licence of each part."
     echo "cygwin1.dll is the unmodified DLL of the Cygwin package $CYGWIN_VERSION, under the LGPL 3 (cygwin-COPYING*)."
