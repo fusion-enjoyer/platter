@@ -23,9 +23,9 @@ if (Test-Path (Join-Path $cdr 'cdrecord.exe')) {
         $src = Join-Path $cdr $n
         if (-not (Test-Path $src)) { throw "$n is missing from $cdr." }
         $gz = Join-Path $gzDir "$n.gz"
-        $in = [IO.File]::OpenRead($src); $out = [IO.File]::Create($gz)
-        $zip = New-Object IO.Compression.GZipStream($out, [IO.Compression.CompressionMode]::Compress)
-        $in.CopyTo($zip); $zip.Close(); $in.Close()
+        $reader = [IO.File]::OpenRead($src); $writer = [IO.File]::Create($gz)
+        $zip = New-Object IO.Compression.GZipStream($writer, [IO.Compression.CompressionMode]::Compress)
+        $reader.CopyTo($zip); $zip.Close(); $reader.Close()
         $resources += "/resource:$gz,$n.gz"
     }
     'Embedding cdrecord from ' + $cdr
