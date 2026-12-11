@@ -15,7 +15,7 @@ Get `Platter.exe` from the [latest release](https://github.com/fusion-enjoyer/pl
 Platter isn't code-signed, so Windows may say it is from an unknown publisher: choose **More info → Run anyway**. Each release also has a `Platter.exe.sha256` file to check the download against.
 
 <p align="center">
-  <img src="docs/screenshots/en-ready.png" alt="Platter with an album loaded and a blank CD-R in the drive" width="320">
+  <img src="docs/screenshots/en-ready.png" alt="Platter with an album loaded" width="320">
   <img src="docs/screenshots/en-options.png" alt="Platter in dark mode with the options panel open" width="440">
 </p>
 
@@ -26,6 +26,9 @@ Platter isn't code-signed, so Windows may say it is from an unknown publisher: c
 3. Check the disc name at the top; it is filled in from the tags or the folder name and written to the disc as CD-Text. Every track has its own artist, so a mix can name each one; the disc-wide artist is worked out for you (the shared artist, or "Various Artists"). File names like `Artist - Title.wav` are split into artist and title.
 4. Insert a blank CD-R. The bar under the list shows how much of the disc the list will fill and turns red if it doesn't fit. Then **Trim silence** in the status card cuts the silence at the start and end of every track, which is often enough to make it fit.
 5. To shorten one track, click its scissors: drag the orange handles on the waveform (scroll to zoom in for detail, Shift+scroll to move, double-click to see the whole track; or type the start and end), listen to the start and end, let **Find silence** place the handles, and add a 2-second fade-out if you cut in the middle of the music. Your files are never changed; only the audio written to the disc is cut.
+
+   <p align="center"><img src="docs/screenshots/en-trim.png" alt="The trim panel with the waveform of the first track, its start and end handles and a fade-out" width="560"></p>
+
 6. Press **Burn** and confirm. Platter prepares the tracks, burns the disc, reads it back to check it, and opens the tray.
 
 Nothing is written before you confirm, and the confirmation says exactly what will be burned where. Closing the window while it works stops the burn too: during a test run the disc stays blank, during the real burn the disc is lost.
@@ -95,7 +98,7 @@ powershell -File tests\run-tests.ps1
 src/Core/       logic without a user interface (shared with the future Linux version)
 src/Windows/    Windows user interface, drive access, burning
 assets/         logo
-docs/           screenshots
+docs/           screenshots, release notes
 tools/          build and helper scripts
 tests/          test script
 ```

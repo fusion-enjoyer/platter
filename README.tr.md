@@ -15,7 +15,7 @@ Platter, bir albüm klasörünü ses CD'sine yazmak için yapılmış küçük v
 Platter dijital olarak imzalı değil, bu yüzden Windows "bilinmeyen yayıncı" uyarısı verebilir: **Ek bilgi → Yine de çalıştır**'ı seç. Her sürümde indirdiğin dosyayı karşılaştırabileceğin bir `Platter.exe.sha256` dosyası da var.
 
 <p align="center">
-  <img src="docs/screenshots/tr-ready.png" alt="Albüm yüklenmiş ve sürücüde boş CD-R olan Platter" width="320">
+  <img src="docs/screenshots/tr-ready.png" alt="Albüm yüklenmiş Platter" width="320">
   <img src="docs/screenshots/tr-options.png" alt="Koyu görünümde, seçenekler paneli açık Platter" width="440">
 </p>
 
@@ -26,6 +26,9 @@ Platter dijital olarak imzalı değil, bu yüzden Windows "bilinmeyen yayıncı"
 3. Üstteki disk adını kontrol et; etiketlerden ya da klasör adından dolar ve diske CD-Text olarak yazılır. Her şarkının kendi sanatçısı var, böylece bir mix'te her şarkıya ayrı sanatçı yazılabilir; diskin genel sanatçısı otomatik belirlenir (ortak sanatçı ya da "Various Artists"). `Sanatçı - Şarkı.wav` gibi dosya adları sanatçı ve şarkı olarak ayrılır.
 4. Boş bir CD-R tak. Listenin altındaki çubuk, listenin diskin ne kadarını dolduracağını gösterir; sığmazsa kırmızı olur. O zaman durum kartındaki **Sessizliği kırp**, her şarkının başındaki ve sonundaki sessizliği keser; çoğu zaman sığdırmaya yeter.
 5. Tek bir şarkıyı kısaltmak için makasına tıkla: dalga formundaki turuncu tutamakları sürükle (ayrıntı için tekerlekle yakınlaştır, Shift+tekerlekle kaydır, çift tıklayınca şarkının tamamını gör; ya da başlangıcı ve bitişi yaz), başını ve sonunu dinle, **Sessizliği bul** ile tutamakları otomatik yerleştir, müziğin ortasından kestiysen 2 saniyelik yumuşak geçiş ekle. Dosyaların hiç değişmez; sadece diske yazılan ses kesilir.
+
+   <p align="center"><img src="docs/screenshots/tr-trim.png" alt="İlk şarkının dalga formu, başlangıç ve bitiş tutamakları ve yumuşak geçişiyle kırpma paneli" width="560"></p>
+
 6. **Yaz**'a bas ve onayla. Platter parçaları hazırlar, diski yazar, kontrol için geri okur ve tepsiyi açar.
 
 Onay vermeden hiçbir şey yazılmaz; onay penceresi neyin nereye yazılacağını açıkça söyler. Çalışırken pencereyi kapatmak yazmayı da durdurur: deneme sırasında disk boş kalır, gerçek yazma sırasında disk kullanılamaz olur.
@@ -95,7 +98,7 @@ powershell -File tests\run-tests.ps1
 src/Core/       arayüzsüz mantık (ileride Linux sürümüyle ortak)
 src/Windows/    Windows arayüzü, sürücü erişimi, yazma
 assets/         logo
-docs/           ekran görüntüleri
+docs/           ekran görüntüleri, sürüm notları
 tools/          derleme ve yardımcı betikler
 tests/          test betiği
 ```
