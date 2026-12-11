@@ -6,7 +6,7 @@
 
 Platter, bir albüm klasörünü ses CD'sine yazmak için yapılmış küçük ve tek işe yarayan bir araçtır. Müzik klasörünü (FLAC, WAV, AIFF, MP3, M4A/AAC, ALAC, WMA, OGG/Opus) pencereye bırak, CD sürücünü seç, **Yaz**'a bas. Ortaya her CD çalarda çalan standart bir ses CD'si çıkar; çalar destekliyorsa şarkı isimleri de CD-Text olarak diskte bulunur.
 
-> **Durum:** Windows 10 ve 11 için 0.2.2 sürümü; ihtiyaç duyduğu her şey tek bir dosyada. Gerçek disklere yazdı ve bu diskler geri okunduğunda kaynak dosyalarla bit bit aynı çıktı. Linux planlanıyor.
+> **Durum:** Windows 10 ve 11 için 0.2.3 sürümü; ihtiyaç duyduğu her şey tek bir dosyada. Gerçek disklere yazdı ve bu diskler geri okunduğunda kaynak dosyalarla bit bit aynı çıktı. Linux planlanıyor.
 
 ## İndir
 
