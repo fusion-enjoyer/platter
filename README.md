@@ -33,6 +33,10 @@ Platter isn't code-signed, so Windows may say it is from an unknown publisher: c
 
 Nothing is written before you confirm, and the confirmation says exactly what will be burned where. Closing the window while it works stops the burn too: during a test run the disc stays blank, during the real burn the disc is lost.
 
+## Burn history
+
+Every disc you burn is remembered. The clock button next to **Burn** (or **Ctrl+H**) lists the burned discs with their name, date and time, newest first; click one to see its tracks in the order they were burned, with their artists and lengths, and whether the disc was verified. **Load this list again** puts the same files back in the list with the titles, artists and cuts they were burned with (files that were moved or deleted are left out and counted), so a disc can be burned again. **Remove from history** forgets one disc. The history is kept in `%APPDATA%\Platter\history.txt`; test runs are not recorded.
+
 ## Options
 
 Click the gear button next to **Burn**; the options open in a column on the right. Hover a setting or its ⓘ icon to see what it does. **F1** (or the shortcuts button at the bottom of the options and of the trim panel, or the keyboard icon in the trim panel header) lists every keyboard and mouse shortcut. Your choices are remembered in `%APPDATA%\Platter\settings.ini`.

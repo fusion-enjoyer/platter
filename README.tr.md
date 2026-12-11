@@ -33,6 +33,10 @@ Platter dijital olarak imzalı değil, bu yüzden Windows "bilinmeyen yayıncı"
 
 Onay vermeden hiçbir şey yazılmaz; onay penceresi neyin nereye yazılacağını açıkça söyler. Çalışırken pencereyi kapatmak yazmayı da durdurur: deneme sırasında disk boş kalır, gerçek yazma sırasında disk kullanılamaz olur.
 
+## Yazdırma geçmişi
+
+Yazdığın her disk hatırlanır. **Yaz**'ın yanındaki saat düğmesi (ya da **Ctrl+H**) yazılan diskleri adı, tarihi ve saatiyle, en yenisi en üstte listeler; birine tıklayınca şarkılarını yazıldıkları sırayla, sanatçıları ve süreleriyle, diskin doğrulanıp doğrulanmadığıyla birlikte görürsün. **Bu listeyi geri yükle**, aynı dosyaları yazıldıkları şarkı adları, sanatçılar ve kesimlerle listeye geri koyar (taşınmış ya da silinmiş dosyalar dışarıda kalır ve sayısı söylenir); böylece aynı disk yeniden yazılabilir. **Geçmişten sil** bir diski unutturur. Geçmiş `%APPDATA%\Platter\history.txt` dosyasında tutulur; denemeler kaydedilmez.
+
 ## Seçenekler
 
 **Yaz**'ın yanındaki dişli düğmeye tıkla; seçenekler sağda bir sütun olarak açılır. Bir ayarın ne yaptığını görmek için üstüne ya da yanındaki ⓘ simgesine gel. **F1** (ya da seçeneklerin ve kesme panelinin altındaki kısayollar düğmesi veya kesme paneli başlığındaki klavye simgesi) tüm klavye ve fare kısayollarını gösterir. Seçimlerin `%APPDATA%\Platter\settings.ini` dosyasında hatırlanır.

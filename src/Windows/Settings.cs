@@ -26,13 +26,20 @@ namespace Platter.Windows
         public bool Dark = Theme.WindowsPrefersDark();
         public bool OptionsOpen;
 
+        static string Folder
+        {
+            get { return Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "Platter"); }
+        }
+
         static string FilePath
         {
-            get
-            {
-                string dir = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "Platter");
-                return Path.Combine(dir, "settings.ini");
-            }
+            get { return Path.Combine(Folder, "settings.ini"); }
+        }
+
+        /// <summary>The burn history, next to the settings: %APPDATA%\Platter\history.txt.</summary>
+        public static string HistoryPath
+        {
+            get { return Path.Combine(Folder, "history.txt"); }
         }
 
         public static Settings Load()
