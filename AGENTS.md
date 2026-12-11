@@ -21,9 +21,9 @@ A tiny desktop tool that burns a folder of FLAC/WAV files to a standard audio CD
 
 ## Next steps (agreed with the maintainer, in this order)
 
-1. **Real-disc check**: done on 2026-12-11 (19 tracks, 79:55, trimmed and faded tracks, 1 s gaps, test run first, verify on): 0 unreadable sectors, CD-Text album title and all track titles present, every gap 75 silent sectors. Still open from the plan below: the first-run "Download" on a machine without InfraRecorder. Original plan: one blank CD-R (needs the maintainer to insert it and press Burn): a list with trimmed and faded tracks, a 2 s pause between tracks, verify on, test run first on, some M4A sources. Confirm the read-back verification passes and the PREGAP gaps play. Also try, on a machine without InfraRecorder, the first-run "Download" of cdrecord in the status card.
-2. **Release v0.2.0**: everything since 0.1.0 (track list, header sorting, trimming, dark mode, options column, status card, FLAC via Windows, shortcuts). Follow "Releasing" below.
-3. **Bundle cdrecord, built from source**: build cdrecord (cdrtools) in GitHub Actions from its source, embed the binary in Platter (or ship it next to the exe), and attach the exact source archives (cdrtools and the Cygwin DLL it needs) plus their licence texts to every release, so the GPL/CDDL terms are met. Then the in-app download goes away and Platter is a single file. Until this is done, the "do not bundle" rule below stands.
+1. **Real-disc check**: done on 2026-12-11 (19 tracks, 79:55, trimmed and faded tracks, 1 s gaps, test run first, verify on): 0 unreadable sectors, CD-Text album title and all track titles present, every gap 75 silent sectors. The first-run "Download" it mentions no longer exists (cdrecord is embedded, see step 3). Original plan: one blank CD-R (needs the maintainer to insert it and press Burn): a list with trimmed and faded tracks, a 2 s pause between tracks, verify on, test run first on, some M4A sources. Confirm the read-back verification passes and the PREGAP gaps play.
+2. **Release v0.2.0**: done on 2026-12-11. Was: everything since 0.1.0 (track list, header sorting, trimming, dark mode, options column, status card, FLAC via Windows, shortcuts). Follow "Releasing" below.
+3. **Bundle cdrecord, built from source**: done in code (PR "Bundle cdrecord, built from source"): `tools/build-cdrecord.sh` builds cdrecord from schilytools 2021-09-18 in Cygwin (`.github/workflows/cdrecord.yml`, cached by the script's hash), `tools/build.ps1` embeds it, `BundledTools` unpacks it, releases attach `cdrecord-source.zip`. Still to do by hand: on a real drive, `-scanbus`, `-minfo` and a `--dry-run` burn with the embedded cdrecord (it replaces InfraRecorder's build), and a run on a machine that never had InfraRecorder.
 4. **Linux front end** (roadmap step 7): new UI over `src/Core`; `cdrecord`/`wodim` and ffmpeg from the distribution's packages plugged into `Codecs`; raw sector reading for verification via Linux CD-ROM ioctls.
 
 Later, if ever: code signing (needs a paid certificate) to remove Windows' "unknown publisher" warning.
@@ -34,7 +34,7 @@ Also unverified so far: the CI results of the last few pushes were not looked at
 
 - **Windows build uses only what ships with Windows.** C# 5 via `csc.exe` from .NET Framework 4 (`%WINDIR%\Microsoft.NET\Framework64\v4.0.30319`). No SDK, no NuGet, no new runtime dependencies. This means **no C# 6+ syntax**: no `?.`, no `$"..."`, no `nameof`, no expression-bodied members, no `out var`, no auto-property initializers.
 - **`src/Core` has no UI and no Windows-only APIs.** It must stay reusable on Linux. Anything that touches WinForms, WMI, drive letters or the registry goes in `src/Windows`.
-- **External tools run as separate processes** (`cdrecord`, `flac`). They are never committed; `tools/get-tools.ps1` downloads them with pinned SHA-256 checksums into `tools/bin/` (git-ignored). Do not bundle binaries or link them in (until next step 3, building cdrecord from source with its source shipped, is done).
+- **External tools run as separate processes** (`cdrecord`, `flac`). Binaries are never committed. The only bundled one is cdrecord (with `cygwin1.dll`), and only as built by CI from source with that source attached to the release (`cdrecord-source.zip`); keep it that way: no prebuilt binaries from elsewhere inside Platter.exe. For development, `tools/get-tools.ps1` downloads flac and InfraRecorder's cdrecord with pinned SHA-256 checksums into `tools/bin/` (git-ignored).
 - **Never burn a disc, and never delete or overwrite user files, unless the user explicitly asked.** Tests must not touch an optical drive. Use `cdrecord -dummy` for rehearsals.
 - **No personal data in the repository**: no real names, e-mail addresses, home paths, drive serials or user music. Screenshots must come from synthetic data. Commits use the project's GitHub no-reply identity.
 
@@ -42,7 +42,8 @@ Also unverified so far: the CI results of the last few pushes were not looked at
 
 ```
 powershell -File tools\get-tools.ps1     # once: fetch flac + cdrecord into tools\bin
-powershell -File tools\build.ps1         # build dist\Platter.exe
+sh tools/build-cdrecord.sh tools/cdrecord-out   # in Cygwin (gcc-core make curl bzip2 xz): cdrecord from source; copy its bin\ to tools\cdrecord
+powershell -File tools\build.ps1         # build dist\Platter.exe (embeds tools\cdrecord\* when present)
 powershell -File tests\run-tests.ps1     # build + run all tests, exit code 0 = pass
 powershell -File tests\run-tests.ps1 -OutDir <folder>   # same, when dist\Platter.exe is open and locked
 powershell -File tools\make-logo.ps1     # regenerate assets\logo.png and platter.ico
@@ -72,7 +73,7 @@ src/Windows/
   DropPanel.cs    the drop target shown while the list is empty
   TrackList.cs    the editable track list, drawn by hand: animated drag to reorder, a gap opens for dropped files, title and artist editing (Tab moves on), x or Delete to remove, Alt+Up/Down
   CapacityBar.cs  the sentence and thin bar under the list: how full the disc will be
-  Widgets.cs      hand-drawn controls that share one look: Segmented (option choices), Toggle (on/off), Picker (drive), IconButton (gear, close), StatusCard (the single status area with dot, title, detail, progress and the Download action)
+  Widgets.cs      hand-drawn controls that share one look: Segmented (option choices), Toggle (on/off), Picker (drive), IconButton (gear, close), StatusCard (the single status area with dot, title, detail, progress and an action such as Trim silence)
   InfoIcon.cs     the small circled i next to each option; MainForm.Explain puts the description on it as a tooltip
   Theme.cs        light and dark colour sets, Windows dark-mode detection, dark title bar
   DriveList.cs    optical drives via WMI (letter + model)
@@ -83,11 +84,11 @@ src/Windows/
   ShortcutsWindow.cs  the F1 list of keyboard and mouse shortcuts; add a line there when you add a shortcut
   TrimCache.cs    decoded CD WAVs of tracks opened for trimming (temp folder per session, reused by the burn) and playback of short stretches
   Settings.cs     options saved in %APPDATA%\Platter\settings.ini
-  ToolInstaller.cs  in-app download of cdrecord into %LOCALAPPDATA%\Platter\tools; same URL and SHA-256 as tools/get-tools.ps1, change both together
+  BundledTools.cs   cdrecord.exe, cygwin1.dll and BUILD-INFO.txt embedded (gzipped) by build.ps1; unpacked to %LOCALAPPDATA%\Platter\cdrecord-<hash> on first use
   AssemblyInfo.cs   version number; keep it equal to the release tag
   MfAudio.cs      Media Foundation source reader (decode to float) and Windows property store (tags); registered into Codecs at startup
   Strings.cs      L.S(english, turkish) language switch; L.Percent for "41%" vs "%41"
-tools/            build, get-tools, make-logo scripts
+tools/            build, build-cdrecord (Cygwin), get-tools, make-logo scripts
 tests/            run-tests.ps1
 assets/           logo (SVG source, PNG, ICO)
 ```
@@ -130,14 +131,16 @@ These save hours; trust them unless you re-verify.
 - Media Foundation: `MFCreateSourceReaderFromURL`, ask for `MFAudioFormat_Float` without setting rate or channels so the decoder keeps the file's own format; `CdConverter` resamples. Duration comes from `MF_PD_DURATION` (100 ns units). It may be missing on Windows N editions and server images; `MfAudio.Start()` reports that and the tests skip the M4A part.
 - Tags for MP3/M4A/WMA come from the Windows property system (`System.Title`, `System.Music.Artist`, `System.Music.AlbumTitle`, `System.Music.AlbumArtist`); several artists arrive as a string vector.
 - Read-back verification works by raw-reading audio sectors (`IOCTL_CDROM_RAW_READ`, `0x2403E`, track mode 2) and comparing with the decoded audio; on the reference drive the read offset was 0. `cdda2wav` misreports the track count on these discs and `readcd -c2scan` hung, so do not rely on them.
+- The bundled cdrecord is `Cdrecord-ProDVD-ProBD-Clone 3.02a10` from schilytools 2021-09-18 (Schilling's last release). Its build: keep only the needed entries in `TARGETS/` (and `TARGETS/__slot`, or nothing is built), run plain `make` (not `-j`: smake rejects GNU make's jobserver flags). `.sh` and `.patch` files must stay LF (`.gitattributes`) or Cygwin bash and patch fail. Build without libintl (preset `ac_cv_lib_intl_gettext=no`) so it needs only cygwin1.dll.
+- The 64-bit cdrecord needs `tools/cdrecord-patches/01-spti-x64-length.patch`: unpatched, every SCSI command except INQUIRY fails through SPTI ("retryable error" with GOOD STATUS), so the drive shows as "Generic CD-ROM" and Platter says no disc. Without admin rights cdrecord prints six "Insufficient ... privileges" warnings; they are harmless on Windows.
 - SourceForge answers PowerShell's `Invoke-WebRequest` with an HTML page; use `curl.exe` and verify the checksum (see `tools/get-tools.ps1`).
 - Hold the drive open for as short a time as possible: every `cdrecord` call spins it up. Check the disc on window activation and on drive change, not on a timer.
 
 ## Releasing
 
 1. Set the version in `src/Windows/AssemblyInfo.cs`, move the `Unreleased` items in `CHANGELOG.md` under the new version, and write `docs/release-notes/vX.Y.Z.md` (English and Turkish).
-2. Commit, then push a tag `vX.Y.Z`. `.github/workflows/release.yml` builds, tests, and publishes `Platter.exe` plus its `.sha256` with those notes.
-3. The release ships only Platter's own MIT code. The GPL tools are downloaded by the app, not bundled; bundling them would oblige us to ship their source too.
+2. Commit, then push a tag `vX.Y.Z`. `.github/workflows/release.yml` builds cdrecord (or reuses the cached build), builds and tests Platter, and publishes `Platter.exe`, its `.sha256` and `cdrecord-source.zip` with those notes.
+3. `Platter.exe` carries cdrecord (CDDL) and cygwin1.dll (LGPL), so `cdrecord-source.zip` (their exact source, licences, build script) must be on every release, and the release notes should say so.
 
 ## Out of scope
 

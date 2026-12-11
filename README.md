@@ -10,7 +10,7 @@ Platter is a small, single-purpose tool for burning an album folder to an audio 
 
 ## Download
 
-Get `Platter.exe` from the [latest release](https://github.com/fusion-enjoyer/platter/releases/latest) and double-click it; there is no installer. On the first start, click **Download** next to the drive list: Platter fetches the program that writes the disc (`cdrecord`, about 4 MB) from its official source, checks it against a fixed checksum, and keeps it in `%LOCALAPPDATA%\Platter\tools`.
+Get `Platter.exe` from the [latest release](https://github.com/fusion-enjoyer/platter/releases/latest) and double-click it; there is no installer and nothing else to download. The program that writes the disc (`cdrecord`) is inside `Platter.exe`; on first use Platter unpacks it to `%LOCALAPPDATA%\Platter`.
 
 Platter isn't code-signed, so Windows may say it is from an unknown publisher: choose **More info → Run anyway**. Each release also has a `Platter.exe.sha256` file to check the download against.
 
@@ -28,7 +28,7 @@ Platter isn't code-signed, so Windows may say it is from an unknown publisher: c
 5. To shorten one track, click its scissors: drag the orange handles on the waveform (scroll to zoom in for detail, Shift+scroll to move, double-click to see the whole track; or type the start and end), listen to the start and end, let **Find silence** place the handles, and add a 2-second fade-out if you cut in the middle of the music. Your files are never changed; only the audio written to the disc is cut.
 6. Press **Burn** and confirm. Platter prepares the tracks, burns the disc, reads it back to check it, and opens the tray.
 
-Nothing is written before you confirm, and the confirmation says exactly what will be burned where.
+Nothing is written before you confirm, and the confirmation says exactly what will be burned where. Closing the window while it works stops the burn too: during a test run the disc stays blank, during the real burn the disc is lost.
 
 ## Options
 
@@ -41,7 +41,8 @@ Click the gear button next to **Burn**; the options open in a column on the righ
 | App language | English, Türkçe | Türkçe on a Turkish Windows, otherwise English | Platter's own buttons and messages. |
 | Track titles (CD-Text) | On, Off | On | Writes album and track names for players that show them. |
 | Verify after burning | On, Off | On | Reads the whole disc back and compares it with your files (a few minutes). |
-| Test run first | On, Off | Off | Rehearses the burn with the laser off before the real one; a failed rehearsal leaves the disc blank. |
+| Test run first | On, Off | Off | Rehearses the burn with the laser off before the real one; a failed rehearsal leaves the disc blank, a good one asks whether to burn now. |
+| Then burn without asking | On, Off | Off | Only with a test run: starts the real burn right after a good rehearsal instead of asking, for when you won't be at the computer. |
 | Eject when done | On, Off | On | Opens the tray at the end. |
 | Appearance | Light, Dark | As Windows is set | Light or dark colours. |
 
@@ -66,7 +67,7 @@ Everything is converted to CD audio (44.1 kHz, 16-bit, stereo) before burning. A
 5. After one confirmation it decodes the files and converts them to CD audio (44.1 kHz, 16-bit, stereo: resampled with a windowed-sinc filter, dithered when reduced to 16 bits; CD-quality files are copied bit for bit), writes a cue sheet with CD-Text, and burns the disc in disc-at-once mode, which finalizes it so it plays everywhere.
 6. With verification on, it reads every audio sector back, works out the drive's read offset, and compares the disc with the files byte by byte.
 
-Burning is done by [cdrtools](https://cdrtools.sourceforge.net/)' `cdrecord`, which is not bundled; the app downloads it (see Download) and `tools/get-tools.ps1` fetches it for development, both with a fixed SHA-256 checksum. FLAC and the compressed formats are decoded by Windows itself.
+Burning is done by `cdrecord` from Jörg Schilling's [cdrtools](https://sourceforge.net/projects/schilytools/), built from its source, plus a one-line fix for 64-bit Windows (`tools/cdrecord-patches`), by this project's GitHub Actions (`tools/build-cdrecord.sh`, in Cygwin) and carried inside `Platter.exe` together with the Cygwin DLL it runs on. cdrecord is under the CDDL and Cygwin under the LGPL; each release has a `cdrecord-source.zip` with the exact source of both, the patch, their licences and the build script. To use another build of cdrecord, set the `PLATTER_TOOLS` environment variable to its folder. FLAC and the compressed formats are decoded by Windows itself.
 
 An audio CD holds minutes, not megabytes: the player needs uncompressed audio at a fixed rate (about 176 KB per second), so an 80-minute CD-R holds 80 minutes however small your files are.
 
@@ -84,8 +85,8 @@ powershell -File tools\build.ps1
 powershell -File tests\run-tests.ps1
 ```
 
-- `get-tools.ps1` downloads `cdrecord` (and `flac`, used only by the tests to make FLAC files) into `tools\bin` for development.
-- `build.ps1` produces `dist\Platter.exe` (about 75 KB). Run it from `dist`; it finds the tools in `tools\bin`.
+- `get-tools.ps1` downloads `flac` (used only by the tests to make FLAC files) and a ready-made `cdrecord` into `tools\bin` for development.
+- `build.ps1` produces `dist\Platter.exe`. When `tools\cdrecord` holds the files built by `tools/build-cdrecord.sh` (or the `cdrecord-windows` artifact of a CI run), they are embedded; otherwise the build finds cdrecord in `tools\bin`.
 - `run-tests.ps1` builds and runs the tests with synthetic audio; it never touches your drive.
 
 ## Layout

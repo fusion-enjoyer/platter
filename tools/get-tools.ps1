@@ -1,6 +1,7 @@
 # Fetches the two helper programs Platter uses into tools\bin (not committed to the repository):
 #   flac.exe, metaflac.exe   from the official Xiph FLAC release on GitHub
-#   cdrecord.exe + cygwin1.dll   from the InfraRecorder installer on SourceForge (it bundles cdrtools)
+#   cdrecord.exe + cygwin1.dll   from the InfraRecorder installer on SourceForge (it bundles cdrtools); only a
+#                                development fallback: releases embed cdrecord built from source (tools/build-cdrecord.sh)
 # Every download is checked against a pinned SHA-256 before it is used.
 # Usage: powershell -File tools\get-tools.ps1
 $ErrorActionPreference = 'Stop'

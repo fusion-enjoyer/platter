@@ -39,7 +39,7 @@ namespace Platter.Windows
     public class BurnResult
     {
         public bool Ok;
-        /// <summary>Short key for the UI: "tools", "match", "decode", "test", "burn", "verify".</summary>
+        /// <summary>Short key for the UI: "tools", "match", "decode", "test", "stopped", "burn", "verify".</summary>
         public string Problem = "";
         /// <summary>The last lines the tools printed, for the person who has to fix it.</summary>
         public string Detail = "";
@@ -200,8 +200,11 @@ namespace Platter.Windows
             }
         }
 
-        /// <summary>Prepares, (rehearses,) burns, (verifies) and ejects. Blocks until finished; call it from a worker thread.</summary>
-        public static BurnResult Run(Album album, DriveItem drive, BurnOptions options, Action<BurnProgress> report)
+        /// <summary>
+        /// Prepares, (rehearses,) burns, (verifies) and ejects. Blocks until finished; call it from a worker thread.
+        /// After a successful rehearsal, burnAfterTest is asked whether to go on; false stops with the disc still blank.
+        /// </summary>
+        public static BurnResult Run(Album album, DriveItem drive, BurnOptions options, Action<BurnProgress> report, Func<bool> burnAfterTest)
         {
             BurnResult result = new BurnResult();
             StringBuilder log = new StringBuilder();
@@ -230,6 +233,11 @@ namespace Platter.Windows
                     {
                         result.Problem = "test";
                         result.Detail = Tail(log.ToString());
+                        return result;
+                    }
+                    if (burnAfterTest != null && !burnAfterTest())
+                    {
+                        result.Problem = "stopped";
                         return result;
                     }
                 }

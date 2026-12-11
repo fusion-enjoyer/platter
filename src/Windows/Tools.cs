@@ -11,8 +11,9 @@ namespace Platter.Windows
     public static class Tools
     {
         /// <summary>
-        /// Looks in tools\bin next to the program, then in tools\bin one folder up (running from dist),
-        /// then in an InfraRecorder installation. Returns null when the tool isn't found.
+        /// Looks in the PLATTER_TOOLS folder, then (for cdrecord) in the copy carried inside Platter.exe, then in
+        /// tools\bin next to the program or one folder up (development builds), then in an InfraRecorder installation.
+        /// Returns null when the tool isn't found.
         /// </summary>
         public static string Find(string exeName)
         {
@@ -20,9 +21,13 @@ namespace Platter.Windows
             List<string> candidates = new List<string>();
             string custom = Environment.GetEnvironmentVariable("PLATTER_TOOLS");
             if (!string.IsNullOrEmpty(custom)) candidates.Add(Path.Combine(custom, exeName));
+            if (exeName == "cdrecord.exe")
+            {
+                string bundled = BundledTools.Folder();
+                if (bundled != null) candidates.Add(Path.Combine(bundled, exeName));
+            }
             candidates.Add(Path.Combine(app, Path.Combine("tools", Path.Combine("bin", exeName))));
             candidates.Add(Path.GetFullPath(Path.Combine(app, Path.Combine("..", Path.Combine("tools", Path.Combine("bin", exeName))))));
-            candidates.Add(Path.Combine(ToolInstaller.Folder, exeName)); // downloaded by Platter itself
             if (exeName == "cdrecord.exe")
             {
                 string pf = Environment.GetFolderPath(Environment.SpecialFolder.ProgramFiles);
@@ -33,6 +38,12 @@ namespace Platter.Windows
                 if (File.Exists(c)) return c;
             }
             return null;
+        }
+
+        /// <summary>True when no cdrecord can be found: only in a development build made without tools\cdrecord.</summary>
+        public static bool CdrecordMissing
+        {
+            get { return Find("cdrecord.exe") == null; }
         }
 
         /// <summary>
@@ -53,6 +64,7 @@ namespace Platter.Windows
             {
                 process.StartInfo = info;
                 process.Start();
+                lock (runningGate) running = process;
                 System.Threading.ThreadStart pump1 = delegate { Pump(process.StandardOutput, onLine, gate); };
                 System.Threading.ThreadStart pump2 = delegate { Pump(process.StandardError, onLine, gate); };
                 System.Threading.Thread t1 = new System.Threading.Thread(pump1);
@@ -62,7 +74,23 @@ namespace Platter.Windows
                 process.WaitForExit();
                 t1.Join();
                 t2.Join();
+                lock (runningGate) running = null;
                 return process.ExitCode;
+            }
+        }
+
+        static readonly object runningGate = new object();
+        static Process running;
+
+        /// <summary>Ends the program RunStreaming is waiting for (cdrecord while burning), if any. Used when the window closes.</summary>
+        public static void StopRunning()
+        {
+            lock (runningGate)
+            {
+                if (running == null) return;
+                try { running.Kill(); running.WaitForExit(5000); }
+                catch (InvalidOperationException) { }
+                catch (System.ComponentModel.Win32Exception) { }
             }
         }
 
