@@ -10,11 +10,25 @@ permissions:
   contents: write
 
 jobs:
+  cdrecord:
+    uses: ./.github/workflows/cdrecord.yml
+
   release:
+    needs: cdrecord
     runs-on: windows-latest
     steps:
       - uses: actions/checkout@v4
-      - name: Fetch helper tools (for the tests only; they are not shipped)
+      - name: Get cdrecord (built from source by the cdrecord job)
+        uses: actions/download-artifact@v4
+        with:
+          name: cdrecord-windows
+          path: tools/cdrecord
+      - name: Get cdrecord's source, to publish with the release
+        uses: actions/download-artifact@v4
+        with:
+          name: cdrecord-source
+          path: cdrecord-source
+      - name: Fetch helper tools (flac for the tests only; it is not shipped)
         shell: powershell
         run: powershell -NoProfile -ExecutionPolicy Bypass -File tools\get-tools.ps1
       - name: Build and test
@@ -25,11 +39,13 @@ jobs:
           $code = $LASTEXITCODE
           Get-Content test-output.txt
           if ($code -ne 0) { exit 1 }
-      - name: Checksum
+      - name: Checksum, and pack cdrecord's source
         shell: powershell
         run: |
           $hash = (Get-FileHash dist\Platter.exe -Algorithm SHA256).Hash.ToLowerInvariant()
           "$hash  Platter.exe" | Out-File -Encoding ascii dist\Platter.exe.sha256
+          # Platter.exe carries cdrecord and cygwin1.dll; their licences (CDDL, LGPL) ask for the source next to them.
+          Compress-Archive -Path cdrecord-source\* -DestinationPath dist\cdrecord-source.zip
       - name: Publish the release
         uses: softprops/action-gh-release@v2
         with:
@@ -38,3 +54,4 @@ jobs:
           files: |
             dist/Platter.exe
             dist/Platter.exe.sha256
+            dist/cdrecord-source.zip

@@ -6,10 +6,19 @@ on:
   pull_request:
 
 jobs:
+  cdrecord:
+    uses: ./.github/workflows/cdrecord.yml
+
   windows:
+    needs: cdrecord
     runs-on: windows-latest
     steps:
       - uses: actions/checkout@v4
+      - name: Get cdrecord (built from source by the cdrecord job)
+        uses: actions/download-artifact@v4
+        with:
+          name: cdrecord-windows
+          path: tools/cdrecord
       - name: Fetch helper tools
         shell: powershell
         run: powershell -NoProfile -ExecutionPolicy Bypass -File tools\get-tools.ps1
