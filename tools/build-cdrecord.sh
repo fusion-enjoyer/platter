@@ -96,7 +96,7 @@ CYGWIN*)
     echo "$2  $CYGSRC" | sha512sum -c - >/dev/null || { echo "Checksum mismatch for $1" >&2; exit 1; }
     # The licence texts as they are in that source.
     mkdir "$WORK/cyg"
-    tar -xJf "$CYGSRC" -C "$WORK/cyg"
+    tar -xf "$CYGSRC" -C "$WORK/cyg"
     inner=$(find "$WORK/cyg" -maxdepth 2 -name '*.tar.*' | head -n 1)
     if [ -n "$inner" ]; then tar -xf "$inner" -C "$WORK/cyg"; fi
     for f in COPYING CYGWIN_LICENSE COPYING.LIB; do
