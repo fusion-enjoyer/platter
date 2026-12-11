@@ -41,7 +41,7 @@ Onay vermeden hiçbir şey yazılmaz; onay penceresi neyin nereye yazılacağın
 | Uygulama dili | English, Türkçe | Türkçe Windows'ta Türkçe, diğerlerinde English | Platter'ın düğme ve mesaj dili. |
 | Şarkı isimleri (CD-Text) | Açık, Kapalı | Açık | Gösteren çalarlar için albüm ve şarkı adlarını yazar. |
 | Yazınca doğrula | Açık, Kapalı | Açık | Diskin tamamını geri okuyup dosyalarınla karşılaştırır (birkaç dakika). |
-| Önce deneme yazması | Açık, Kapalı | Kapalı | Gerçek yazmadan önce lazer kapalı bir prova yapar; prova başarısız olursa disk boş kalır. |
+| Önce deneme yazması | Açık, Kapalı | Kapalı | Gerçek yazmadan önce lazer kapalı bir prova yapar; prova başarısız olursa disk boş kalır, başarılı olursa şimdi yazılsın mı diye sorar. |
 | Bitince CD'yi çıkar | Açık, Kapalı | Açık | Sonunda tepsiyi açar. |
 | Görünüm | Açık, Koyu | Windows'un ayarına göre | Açık ya da koyu renkler. |
 

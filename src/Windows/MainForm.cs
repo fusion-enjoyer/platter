@@ -512,8 +512,8 @@ namespace Platter.Windows
                 "When burning is done, reads the whole disc back and compares it with your files byte by byte. Takes a few minutes, but you know right away if the disc is bad.",
                 "Yazma bitince diskin tamamını geri okuyup dosyalarınla bayt bayt karşılaştırır. Birkaç dakika sürer ama hatalı bir diski hemen anlarsın."));
             Explain(testLabel, L.S(
-                "Rehearses the whole burn with the laser off before the real one. If something is wrong, the disc stays blank instead of being wasted. Doubles the time.",
-                "Gerçek yazmadan önce her şeyi lazer kapalıyken prova eder. Bir sorun çıkarsa disk boş kalır, çöpe gitmez. Süreyi iki katına çıkarır."));
+                "Rehearses the whole burn with the laser off before the real one. If something is wrong, the disc stays blank instead of being wasted. When it goes well, Platter asks before burning. Doubles the time.",
+                "Gerçek yazmadan önce her şeyi lazer kapalıyken prova eder. Bir sorun çıkarsa disk boş kalır, çöpe gitmez. Sorunsuz biterse yazmadan önce sorar. Süreyi iki katına çıkarır."));
             Explain(ejectLabel, L.S(
                 "Opens the drive's tray when everything is finished.",
                 "İş bitince sürücünün tepsisini açar."));
@@ -901,10 +901,27 @@ namespace Platter.Windows
                 {
                     try { BeginInvoke((MethodInvoker)delegate { ShowProgress(p); }); }
                     catch (InvalidOperationException) { }
+                }, delegate
+                {
+                    // The rehearsal went well: the real burn only starts when the person says so.
+                    bool go = false;
+                    try { Invoke((MethodInvoker)delegate { go = AskBurnAfterTest(); }); }
+                    catch (InvalidOperationException) { }
+                    return go;
                 });
                 try { BeginInvoke((MethodInvoker)delegate { FinishBurn(result); }); }
                 catch (InvalidOperationException) { }
             });
+        }
+
+        bool AskBurnAfterTest()
+        {
+            SetBusy(true, L.S("The test run went well. Waiting for you…", "Deneme sorunsuz bitti. Seni bekliyor…"), 1);
+            DialogResult answer = MessageBox.Show(this,
+                L.S("The test run with the laser off went well. Burn the disc now?",
+                    "Lazer kapalı deneme sorunsuz bitti. Şimdi diske yazılsın mı?"),
+                "Platter", MessageBoxButtons.YesNo, MessageBoxIcon.Question, MessageBoxDefaultButton.Button1);
+            return answer == DialogResult.Yes;
         }
 
         void ShowProgress(BurnProgress p)
@@ -945,6 +962,15 @@ namespace Platter.Windows
                     SetStatus(L.S("Done. Your CD is ready.", "Bitti. CD'n hazır."), T.Success);
                 resultShown = true;
                 note.Text = running != null && running.Eject ? L.S("The tray was opened.", "Sürücü tepsisi açıldı.") : "";
+                RefreshDisc();
+                return;
+            }
+
+            if (result.Problem == "stopped")
+            {
+                SetStatus(L.S("Stopped after the test run. Nothing was written; the disc is still blank.",
+                              "Denemeden sonra durduruldu. Diske hiçbir şey yazılmadı, disk hâlâ boş."), T.Text);
+                resultShown = true;
                 RefreshDisc();
                 return;
             }

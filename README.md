@@ -41,7 +41,7 @@ Click the gear button next to **Burn**; the options open in a column on the righ
 | App language | English, Türkçe | Türkçe on a Turkish Windows, otherwise English | Platter's own buttons and messages. |
 | Track titles (CD-Text) | On, Off | On | Writes album and track names for players that show them. |
 | Verify after burning | On, Off | On | Reads the whole disc back and compares it with your files (a few minutes). |
-| Test run first | On, Off | Off | Rehearses the burn with the laser off before the real one; a failed rehearsal leaves the disc blank. |
+| Test run first | On, Off | Off | Rehearses the burn with the laser off before the real one; a failed rehearsal leaves the disc blank, a good one asks whether to burn now. |
 | Eject when done | On, Off | On | Opens the tray at the end. |
 | Appearance | Light, Dark | As Windows is set | Light or dark colours. |
 
