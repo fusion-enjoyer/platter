@@ -14,7 +14,8 @@ set -eu
 SCHILY_VERSION=2021-09-18
 SCHILY_URL="https://sourceforge.net/projects/schilytools/files/schily-$SCHILY_VERSION.tar.bz2/download"
 SCHILY_SHA256=7c93f43d22c6e3de0eafe018ceb26ddd5cc6c543dc301f307d1e6ca313248aa4
-CYGWIN_MIRROR=https://mirrors.kernel.org/sourceware/cygwin
+# Cygwin mirrors, tried in order (one being down must not break a release; the SHA-512 check below makes them interchangeable).
+CYGWIN_MIRRORS="https://mirrors.kernel.org/sourceware/cygwin https://mirror.clarkson.edu/cygwin https://mirrors.dotsrc.org/cygwin https://ftp.acc.umu.se/mirror/cygwin"
 
 OUT=$(mkdir -p "${1:?usage: build-cdrecord.sh <output folder>}" && cd "$1" && pwd)
 HERE=$(cd "$(dirname "$0")" && pwd)
@@ -92,14 +93,23 @@ CYGWIN*)
     [ -n "$CYGWIN_VERSION" ] || { echo "Cannot tell the installed Cygwin version" >&2; exit 1; }
     echo "== Fetching the source of Cygwin $CYGWIN_VERSION"
     # The package index names the source archive of each version, with its SHA-512.
-    curl --silent --show-error --location --fail --retry 3 "$CYGWIN_MIRROR/x86_64/setup.xz" | xz -d > "$WORK/setup.ini"
+    # cygfetch <path under the mirror> <file>: the first mirror that answers wins.
+    cygfetch() {
+        for m in $CYGWIN_MIRRORS; do
+            curl --silent --show-error --location --fail --retry 2 --connect-timeout 20 --output "$2" "$m/$1" && return 0
+            echo "   $m failed, trying the next mirror" >&2
+        done
+        return 1
+    }
+    cygfetch x86_64/setup.xz "$WORK/setup.xz" || { echo "No Cygwin mirror answered" >&2; exit 1; }
+    xz -d < "$WORK/setup.xz" > "$WORK/setup.ini"
     set -- $(awk -v v="$CYGWIN_VERSION" '
         /^@ / { pkg = $2 }
         pkg == "cygwin" && /^version:/ { ver = $2 }
         pkg == "cygwin" && ver == v && /^source:/ { print $2, $4; exit }' "$WORK/setup.ini")
     [ $# -eq 2 ] || { echo "Cygwin $CYGWIN_VERSION source not found in setup.ini" >&2; exit 1; }
     CYGSRC="$OUT/source/$(basename "$1")"
-    curl --silent --show-error --location --fail --retry 3 --output "$CYGSRC" "$CYGWIN_MIRROR/$1"
+    cygfetch "$1" "$CYGSRC" || { echo "No Cygwin mirror has $1" >&2; exit 1; }
     echo "$2  $CYGSRC" | sha512sum -c - >/dev/null || { echo "Checksum mismatch for $1" >&2; exit 1; }
     # The licence texts as they are in that source.
     mkdir "$WORK/cyg"
